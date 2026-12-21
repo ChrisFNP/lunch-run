@@ -109,6 +109,8 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
     <label>Shape<select id="shape"><option value="any">Best available</option><option value="loop">Loop</option><option value="oab">Out and back</option></select></label></div>
     <p class="lab" style="margin-top:14px">Prefer</p>
     <div class="chips"><label><input type="checkbox" id="pTrail">Trails</label><label><input type="checkbox" id="pBike">Bike routes</label><label><input type="checkbox" id="pQuiet">Quiet roads</label><label><input type="checkbox" id="strict">Never use busy roads</label></div>
+    <div hidden><div class="row"><label>Runners' picks posted within<select id="since"><option value="182">6 months</option><option value="365">1 year</option><option value="730">2 years</option><option value="0">Any time</option></select></label></div>
+    <div class="chips"><label><input type="checkbox" id="only">Picks first, and only picks if any fit</label></div></div>
     <div class="row"><label>Pace, min/mi<input id="pace" type="number" inputmode="decimal" min="4" max="60" step="any" required></label>
     <label id="capBox">Longest, mi<input id="cap" type="number" inputmode="decimal" min="1" step="any" required></label><label id="bufBox">Change, min<input id="buf" type="number" inputmode="decimal" min="0" step="any" required></label></div>
   </details>
@@ -119,7 +121,7 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
   <div id="recBox" class="sec" hidden><div class="hd" style="margin:0"><h3 style="margin:0">Recent searches</h3><button class="back" type="button" id="recClear" style="padding:0;text-decoration:underline;text-underline-offset:4px">Clear</button></div><div id="recent"></div></div>
   <div class="info"><p><b>Look before you run.</b> Calm scores come from the type of road or path on OpenStreetMap. The app can't see speed limits, blind curves, missing shoulders, loose dogs, hunting season, closures or washouts. Check Street View on any road you don't know.</p>
   <p>For overnight trips, check permits, camping rules, water and weather with whoever manages the land.</p>
-  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 4.1.</p></div>
+  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 5.</p></div>
 </section>
 <section data-v="results" id="results" hidden>
   <div class="hd"><p id="status" role="status"></p><button class="pill" type="button" id="edit">New search</button></div><div id="load"></div>
@@ -225,7 +227,7 @@ function buildGraph(tiles,p){
   return{pt,adj,E,comp,size,nameOf,parking};
 }
 // Posted by runners: "match" is a trail name, "near" is meters around the spot. With both, a name only counts within reach.
-function favor(g,picks){for(const p of picks){const re=p.match&&new RegExp(p.match,'i'),lim=p.near||16000;for(const e of g.E){if(e.pick||e.c==='busy')continue;const a=g.pt[e.a];if(meters(a,p.ll)>lim)continue;if(re?re.test(g.nameOf(e)):true){e.pick=p.id;e.cost*=.4}}}}
+function favor(g,picks){for(const p of picks){const re=p.match&&new RegExp(p.match,'i'),lim=p.near||16000;for(const e of g.E){if(e.pick||e.c==='busy'||p.only&&e.c!==p.only)continue;const a=g.pt[e.a];if(meters(a,p.ll)>lim)continue;if(re?re.test(g.nameOf(e)):true){e.pick=p.id;e.cost*=.4}}}}
 // Places where a road meets a good stretch of trail or bike path.
 function trailDoors(g,from,max,need,minTrail){
   const C=.008,cell=q=>Math.floor(q[0]/C)*100000+Math.floor(q[1]/C),sum=new Map();
@@ -299,10 +301,10 @@ function best(list,n){list.sort((a,b)=>b.q-a.q);const r=[];for(const x of list){
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('lunchrun.'+k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem('lunchrun.'+k,JSON.stringify(v));return true}catch{return false}};
 const PRE={
-  lunch:{by:'time',amt:45,drive:5,driveUnit:'min',shape:'any',pTrail:true,pBike:true,pQuiet:true,strict:true,pace:10,cap:5,buf:5},
-  long:{by:'dist',amt:10,drive:15,driveUnit:'min',shape:'any',pTrail:true,pBike:true,pQuiet:true,strict:true,pace:10,cap:30,buf:0},
-  hike:{by:'dist',amt:15,drive:60,driveUnit:'mi',shape:'loop',pTrail:true,pBike:false,pQuiet:false,strict:true,pace:30,cap:40,buf:0}};
-const F=['by','amt','drive','driveUnit','shape','pTrail','pBike','pQuiet','strict','pace','cap','buf'];
+  lunch:{by:'time',amt:45,drive:5,driveUnit:'min',shape:'any',pTrail:true,pBike:true,pQuiet:true,strict:true,since:'365',only:false,pace:10,cap:5,buf:5},
+  long:{by:'dist',amt:10,drive:15,driveUnit:'min',shape:'any',pTrail:true,pBike:true,pQuiet:true,strict:true,since:'365',only:false,pace:10,cap:30,buf:0},
+  hike:{by:'dist',amt:15,drive:60,driveUnit:'mi',shape:'loop',pTrail:true,pBike:false,pQuiet:false,strict:true,since:'365',only:false,pace:30,cap:40,buf:0}};
+const F=['since','only','by','amt','drive','driveUnit','shape','pTrail','pBike','pQuiet','strict','pace','cap','buf'];
 const KEEP=['pace','cap','buf'],personal=o=>Object.fromEntries(Object.keys(PRE).map(m=>[m,Object.fromEntries(KEEP.filter(k=>o?.[m]?.[k]>=0).map(k=>[k,o[m][k]]))]));
 let mode='lunch',mine=personal(load('settings',{})),recent=load('recent',[]),here=null,gpsHere=false,routes=[],shown=null,pool=[],ctx=null,saved=load('saved',[]),acts=load('acts',[]),busy=false,cur='search',from='search',following=null,rec=null;
 try{localStorage.removeItem('lunchrun.here');localStorage.removeItem('lunchrun.mode')}catch{}
@@ -385,6 +387,8 @@ async function tile(z,x,y,want,tries=2){const k=z+'/'+x+'/'+y;if(cache.has(k))re
 async function pool8(list,f){const out=[];let i=0;await Promise.all(Array.from({length:8},async()=>{while(i<list.length){const k=i++;out[k]=await f(list[k],k)}}));return out}
 const xy=(p,z)=>toW(p).map(v=>v/WORLD*2**z);
 let PICKS=null;async function getPicks(){if(!PICKS)try{PICKS=(await get('picks.json',{},8000)).filter(p=>p.id&&p.ll)}catch{return[]}return PICKS}
+const fresh=(k,s)=>!+(s.since??365)||k.seen&&Date.now()-Date.parse(k.seen+'T12:00')<=+(s.since??365)*864e5;
+const when=k=>k.seen?new Date(k.seen+'T12:00').toLocaleDateString([],{month:'short',year:'numeric'}):'';
 const pickOf=r=>r.pick&&(PICKS||[]).find(p=>p.id===r.pick);
 async function start(){if(!tpl)try{tpl=(await get('https://tiles.openfreemap.org/planet')).tiles[0]}catch(e){throw Error('Could not reach the trail map (tiles.openfreemap.org: '+(e.name==='AbortError'?'timed out':e.message)+'). Check your signal, or any ad or tracker blocker, and try again.')}}
 async function area(circles,label){ // [[ll,radius m]] -> zoom 14 tiles
@@ -442,7 +446,7 @@ async function inReach(spots,s){if(!spots.length)return[];const keep=spots.slice
 /* ---------- search ---------- */
 const rest=()=>new Promise(r=>setTimeout(r));
 async function solve(tiles,spots,s){
-  const p={trail:s.pTrail,bike:s.pBike,quiet:s.pQuiet,strict:s.strict,shape:s.shape,lunch:s.by==='time'},g=buildGraph(tiles,p),gid=Math.random();await rest();const near=(await getPicks()).filter(k=>spots.some(x=>meters(k.ll,x.ll)<25000));if(near.length){favor(g,near);await rest()}
+  const p={trail:s.pTrail,bike:s.pBike,quiet:s.pQuiet,strict:s.strict,shape:s.shape,lunch:s.by==='time'},g=buildGraph(tiles,p),gid=Math.random();await rest();const near=(await getPicks()).filter(k=>fresh(k,s)&&spots.some(x=>meters(k.ll,x.ll)<25000));if(near.length){favor(g,near);await rest()}
   const park=g.parking;
   const all=[];
   for(const x of spots){const mi=plan(s,x.home?0:x.min);if(!(mi>=.75))continue;const T=mi*MI*(s.by==='time'?.94:1),door=x.pick?trailDoors(g,x.ll,3500,T*.4,300).find(d=>d.e.pick===x.pick):x.wide?trailDoors(g,x.ll,4000,T*.4,1500)[0]:null,sn=door?{i:door.i,d:0}:snap(g,x.ll,T*.4,x.home?500:x.pick?2000:1200);if(!sn)continue;
@@ -450,12 +454,14 @@ async function solve(tiles,spots,s){
     const rs=await routesFrom(g,sn.i,T,lo,hi,p,rest);
     for(const r of rs){r.gid=gid;if(r.pick)r.pickName=pickOf(r)?.name;r.driveMin=x.home?0:x.min;r.driveMi=x.home?0:x.mi;r.est=x.est;r.home=!!x.home;r.gap=sn.d;r.place=x.pick&&!r.pick?'Near '+x.name:x.name;r.kind=x.kind;r.parking=x.home||park.some(q=>meters(q,r.pts[0])<450);r.act=mode==='hike'?'hike':'run';r.pace=s.pace;r.budget=s.by==='time'?s.amt-s.buf-2*r.driveMin:0;r.q=rank(r,p,T)-(r.parking?0:4)}
     // Best two per start, so one spot can't fill the whole list.
-    all.push(...best(rs,x.home&&!s.drive?3:2));await rest()}
+    const n=x.home&&!s.drive?3:2;all.push(...best(rs.filter(r=>r.pick),n),...best(rs.filter(r=>!r.pick),n));await rest()}
   return all}
-const OLD=Error('replaced');let job=0;
+const OLD=Error('replaced');let job=0,spare=[],note='',fell=false;
 async function run(more){
-  const me=++job,ck=async p=>{const v=await p;if(me!==job)throw OLD;return v};
+  let discover=null;const me=++job,ck=async p=>{const v=await p;if(me!==job)throw OLD;return v};
   busy=true;$('moreBox').hidden=true;$('resume').hidden=true;$('results').classList.add('busy');view('results');if(snapAt!==1)snapTo(1);say('Starting...');
+  // No recent pick fits: use the map's own routes, and say so.
+  const fall=()=>{fell=true;note=' No recent runners\' pick fit, so these come from the map.';if(spare.length){routes=best(spare,5);spare=[];list();drawAll();routes.forEach(climb)}};
   try{
     const s=more?ctx.s:read();
     if(!more){if(!(s.amt>0))throw Error('Enter how many '+(s.by==='time'?'minutes you have.':'miles you want.'));
@@ -464,29 +470,35 @@ async function run(more){
       if(s.drive>120)throw Error('Keep the drive to 120 or less so the search can finish.');
       routes=[];shown=null;list();clearMap();await ck(locate());remember(s)}
     const T=plan(s)*MI,rad=Math.min(110000,s.driveUnit==='mi'?s.drive*MI*.9:s.drive*(s.drive>20?1100:850)),p={trail:s.pTrail,bike:s.pBike,quiet:s.pQuiet,strict:s.strict};
-    if(!more){pool=[];
+    if(!more){pool=[];spare=[];note='';fell=false;
       if(mode!=='hike'||!s.drive){const l='Reading the roads and trails around you...';say(l);
         add(await ck(solve(await ck(area([[here,reach(T)]],l)),[{ll:here,home:true,name:'From where you are',min:0,mi:0}],s)),s)}
-      if(s.drive){const wide=rad>7000,fav=(await ck(getPicks())).filter(k=>meters(k.ll,here)<=rad&&(mode!=='hike'||k.hike)).map(k=>({ll:k.ll,name:k.name,kind:'Pick',wide:true,pick:k.id}));
+      if(s.drive){const wide=rad>7000,fav=(await ck(getPicks())).filter(k=>fresh(k,s)&&meters(k.ll,here)<=rad&&(mode!=='hike'||k.hike)).map(k=>({ll:k.ll,name:k.name,kind:'Pick',wide:true,pick:k.id}));
+        const near=fav.length?(await ck(inReach(fav,s))).sort((a,b)=>a.min-b.min):[];
+        discover=async()=>{let pool=[];
         if(!wide||mode!=='hike'){const l=routes.length?'First routes are up. Checking spots a short drive away...':'Checking spots a short drive away...';say(l);await rest();
           const g=buildGraph(await ck(area([[here,Math.min(rad,5000)]],l)),p),d=trailDoors(g,here,Math.min(rad,5000),1500,1200).filter(x=>x.d>400).map(x=>({ll:x.ll,name:g.nameOf(x.e)||(x.e.c==='bike'?'Bike path':'Trail')+' access',kind:'Trail'}));
           pool=(await ck(inReach(d,s))).slice(0,wide?3:12)}
         if(wide){if(!routes.length)say('Looking for parks and trailheads within your drive...');pool.push(...await ck(inReach(await ck(parks(rad)),s)))}
+        return pool};
         // What runners have posted goes to the front of the line.
-        if(fav.length)pool=[...(await ck(inReach(fav,s))).sort((a,b)=>a.min-b.min),...pool]}
+        pool=s.only&&near.length?near:[...near,...await discover()];if(!(s.only&&near.length)){discover=null;if(s.only&&!routes.length)fall()}}
       ctx={s,T}}
-    else{routes=[];shown=null;list()}
+    else{routes=[];spare=[];note='';shown=null;list()}
     // Go down the list until there are enough good ones, without trying forever.
-    const small=T<=13000;let hits=0;
-    for(let tried=0;pool.length&&tried<(small?6:7)&&hits<3;){const b=pool.splice(0,small?3:1);tried+=b.length;const l=small?'Checking spots a short drive away...':`Checking ${b[0].name}...`;say(l);
-      try{const rs=await ck(solve(await ck(area(b.map(x=>[x.ll,reach(T)+(x.wide?1500:0)]),l)),b,s));if(rs.length){hits+=new Set(rs.map(r=>r.place)).size;add(rs,s)}}catch(e){if(e===OLD||!pool.length&&!routes.length)throw e}}
+    const small=T<=13000,hunt=async()=>{let hits=0;
+    for(let tried=0;pool.length&&tried<(small?6:7)&&(hits<3||routes.length<4&&!(s.only&&!fell));){const b=pool.splice(0,small?3:1);tried+=b.length;const l=small?'Checking spots a short drive away...':`Checking ${b[0].name}...`;say(l);
+      try{const rs=await ck(solve(await ck(area(b.map(x=>[x.ll,reach(T)+(x.wide?1500:0)]),l)),b,s));if(rs.length){hits+=new Set((s.only&&!fell?rs.filter(r=>r.pick):rs).map(r=>r.place)).size;add(rs,s)}}catch(e){if(e===OLD||!pool.length&&!routes.length)throw e}}};
+    await hunt();
+    if(s.only&&!routes.length){ // nothing recent fits, so fall back to the map and say so
+      if(!fell)fall();if(discover){pool=await ck(discover());await hunt()}}
     if(!routes.length)say(pool.length?'Nothing there fit. Try the next set of starting points.':'No route fits those settings. Try a longer drive, a different distance, any shape, or allowing busy roads.',1);
-    else{const wrong=s.shape==='loop'&&!routes.some(r=>r.shape==='loop');say(`${routes.length} route${routes.length>1?'s':''}, best first.${wrong?' No true loop fit here, so these are the closest.':''}`)}
-    $('moreBox').hidden=!pool.length;
+    else{const wrong=s.shape==='loop'&&!routes.some(r=>r.shape==='loop');say(`${routes.length} route${routes.length>1?'s':''}, best first.${wrong?' No true loop fit here, so these are the closest.':''}${note}`)}
+    $('moreBox').hidden=!pool.length&&!(s.only&&!fell&&routes.length);$('more').textContent=pool.length?'Show me different routes':'Show other routes too';
   }catch(e){if(e===OLD||me!==job)return;say(e.message||'Something went wrong. Try again.',1)}
   busy=false;$('results').classList.remove('busy');list();if(cur==='search'){$('resume').hidden=!routes.length;$('resume').textContent=`Back to ${routes.length} route${routes.length===1?'':'s'}`}}
 let seq=0;
-function add(rs,s){if(!rs.length)return;routes=best([...routes,...rs],5);routes.forEach(r=>r.key??='r'+Date.now()+seq++);list();drawAll();routes.forEach(climb)}
+function add(rs,s){rs.forEach(r=>r.key??='r'+Date.now()+seq++);if(s.only&&!fell){spare=best([...spare,...rs.filter(r=>!r.pick)],5);rs=rs.filter(r=>r.pick)}if(!rs.length)return;routes=best([...routes,...rs],5);routes.forEach(r=>r.key??='r'+Date.now()+seq++);list();drawAll();routes.forEach(climb);routes.forEach(verify)}
 async function climb(r){if(r.up!=null||r.asked)return;r.asked=true;
   try{const n=Math.min(100,Math.max(20,Math.round(r.len/120))),p=along(r.pts,n);
     const j=await get('https://api.open-meteo.com/v1/elevation?latitude='+p.map(x=>x[0].toFixed(5))+'&longitude='+p.map(x=>x[1].toFixed(5)));
@@ -511,7 +523,7 @@ function thumb(pts,cls){const k=Math.cos(pts[0][0]*R2),X=pts.map(p=>p[1]*k),Y=pt
 const where=r=>r.home?(r.gap>60?'Starts about '+Math.round(r.gap*3.281/50)*50+' ft from you':'Starts where you are'):`${Math.max(1,Math.round(r.driveMin))} min drive${r.driveMi>=1?', '+r.driveMi.toFixed(r.driveMi<10?1:0)+' mi':''}${r.est?' (rough guess)':''}`;
 const heart=r=>`<button type="button" class="save" data-a="save" aria-pressed="${isSaved(r)}" aria-label="${isSaved(r)?'Remove from saved':'Save route'}">${HEART}</button>`;
 function flags(r){const f=[],t=mins(r);if(r.budget&&t>r.budget+1)f.push(`Hills could put you about ${Math.ceil(t-r.budget)} min over.`);if(r.by.busy>0)f.push(`${(r.by.busy/MI).toFixed(1)} mi is on a busy road.`);return f}
-const card=r=>`<article class="card" data-k="${esc(r.key)}">${thumb(r.pts,r.cls)}<div>${r.pick?'<span class="pk">Runners\' pick</span>':''}<h3><button type="button" data-a="open">${esc(title(r))}</button></h3><p class="mt">${[hard(r),(r.len/MI).toFixed(1)+' mi',hm(mins(r))].filter(Boolean).join(' · ')}</p><p class="note">${SH[r.shape]}${r.up!=null?', '+ft(r.up).toLocaleString()+' ft climb':''}, calm ${r.calm}/100</p><p class="note">${where(r)}</p>${flags(r).map(f=>`<p class="flag">${f}</p>`).join('')}</div>${heart(r)}</article>`;
+const card=r=>`<article class="card" data-k="${esc(r.key)}">${thumb(r.pts,r.cls)}<div>${r.pick?'<span class="pk">Runners\' pick'+(pickOf(r)?.seen?', '+when(pickOf(r)):'')+'</span>':''}<h3><button type="button" data-a="open">${esc(title(r))}</button></h3><p class="mt">${[hard(r),(r.len/MI).toFixed(1)+' mi',hm(mins(r))].filter(Boolean).join(' · ')}</p><p class="note">${SH[r.shape]}${r.up!=null?', '+ft(r.up).toLocaleString()+' ft climb':''}, calm ${r.calm}/100</p><p class="note">${where(r)}</p>${flags(r).map(f=>`<p class="flag">${f}</p>`).join('')}</div>${heart(r)}</article>`;
 function half(r){let n=0;const o=[];for(const c of r.cues){if(n+c.len>=r.len/2-1){o.push({name:c.name,len:r.len/2-n});break}n+=c.len;o.push(c)}return o}
 function list(){$('list').innerHTML=routes.map(card).join('');$('saved').innerHTML=saved.map(card).join('')||'<p class="note">Tap the heart on any route and it shows up here.</p>';
   const wk=Date.now()-7*864e5,w=acts.filter(a=>a.at>wk),sumD=w.reduce((n,a)=>n+a.d,0),sumT=w.reduce((n,a)=>n+a.s,0);
@@ -523,12 +535,19 @@ function detail(r){const t=$('detail').querySelector('details')?.open;
   <h2>${esc(title(r))}</h2><p class="mt" style="margin-top:6px">${[hard(r),SH[r.shape],where(r)].filter(Boolean).join(' · ')}</p>${flags(r).map(f=>`<p class="flag">${f}</p>`).join('')}
   <button class="big" type="button" data-a="start">Start</button>
   <div class="acts">${r.home?'':`<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=driving&amp;destination=${ll(r.pts[0])}">Drive there</a>`}<a target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${ll(r.worst)}">Street View${r.worstRisk>.1?' of riskiest road':''}</a><button type="button" data-a="gpx">GPX for my watch</button></div>
-  ${pickOf(r)?`<div class="sec" style="margin-top:14px"><span class="pk">Runners' pick</span><p>${esc(pickOf(r).why)}</p><p class="note" style="margin-top:4px">Posted length: ${esc(pickOf(r).miles)}. This route is fitted to your search. <a style="color:inherit;font-weight:600" target="_blank" rel="noopener" href="${esc(pickOf(r).url)}">Read it on ${esc(pickOf(r).src)}</a></p></div>`:''}
+  ${pickOf(r)?`<div class="sec" style="margin-top:14px"><span class="pk">Runners' pick</span><p>${esc(pickOf(r).why)} <a style="color:inherit;font-weight:600" target="_blank" rel="noopener" href="${esc(pickOf(r).url)}">${esc(pickOf(r).src)}</a></p><p style="margin-top:6px"><b>Latest, ${when(pickOf(r))}:</b> ${esc(pickOf(r).news||'')}. <a style="color:inherit;font-weight:600" target="_blank" rel="noopener" href="${esc(pickOf(r).newsUrl||pickOf(r).url)}">See it</a></p><p class="note" style="margin-top:4px">Posted length: ${esc(pickOf(r).miles)}. This route is fitted to your search.</p></div>`:''}
   <div class="nums"><div><b>${(r.len/MI).toFixed(1)} mi</b><span>distance</span></div><div><b>${hm(mins(r))}</b><span>${r.act==='hike'?'hiking':'running'}</span></div><div><b>${r.up==null?'...':ft(r.up).toLocaleString()+' ft'}</b><span>climb</span></div><div><b>${r.calm}</b><span>calm /100</span></div></div>
   ${r.ele?`<div class="sec"><h3>Elevation</h3><svg id="ele" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Elevation from ${ft(Math.min(...r.ele))} to ${ft(Math.max(...r.ele))} feet"></svg><p class="note" id="eleT"></p></div>`:''}
   <div class="sec"><h3>What you'll run on</h3><div class="bar">${Object.keys(CLS).map(c=>r.by[c]?`<i style="width:${r.by[c]/r.len*100}%;background:var(--${c})"></i>`:'').join('')}</div><p class="mt">${Object.keys(CLS).filter(c=>r.by[c]/r.len>=.01).map(c=>`<span style="white-space:nowrap"><svg width="14" height="10" aria-hidden="true"><rect width="14" height="8" y="1" rx="4" fill="var(--${c})"/></svg> ${Math.round(r.by[c]/r.len*100)}% ${CLS[c].n}</span>`).join('&ensp; ')}</p></div>
   <div class="sec"><details${t?' open':''}><summary>Turn by turn</summary><ol>${(r.shape==='oab'?half(r):r.cues).map(c=>`<li>${esc(c.name)}, ${(c.len/MI).toFixed(2)} mi</li>`).join('')}${r.shape==='oab'?'<li>Turn around and retrace</li>':''}</ol></details></div></div>`;
   if(r.ele)chart(r)}
+// Quiet check in the background: how much of the trail on this route lies within about 200 ft of a USGS mapped trail? Agreement moves it up.
+async function verify(r){if(r.gis!=null)return;r.gis=0;const tr=[];for(let i=0;i<r.cls.length;i++)if(r.cls[i]==='trail'||r.cls[i]==='bike')tr.push([r.pts[i],r.pts[i+1]]);
+  if(r.by.trail+r.by.bike<300)return;
+  try{const la=r.pts.map(p=>p[0]),lo=r.pts.map(p=>p[1]),j=await get('https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer/37/query?f=json&where=1%3D1&outFields=name&returnGeometry=true&geometryPrecision=5&maxAllowableOffset=0.0001&resultRecordCount=2000&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&geometryType=esriGeometryEnvelope&geometry='+[Math.min(...lo)-.002,Math.min(...la)-.002,Math.max(...lo)+.002,Math.max(...la)+.002].map(v=>v.toFixed(4)),{},15000);
+    if(!j.features)return;const g=new Grid();for(const f of j.features)for(const p of f.geometry?.paths||[])for(let i=1;i<p.length;i++){const a=toW([p[i-1][1],p[i-1][0]]),b=toW([p[i][1],p[i][0]]);g.add(a,b,{a,b})}
+    const lim=61/(40075016*Math.cos(la[0]*R2)/WORLD);let ok=0,all=0;for(const[a,b]of tr){const m=toW([(a[0]+b[0])/2,(a[1]+b[1])/2]),L=meters(a,b);all+=L;let hit=false;g.near(m,lim,s=>{if(!hit&&off(m,s.a,s.b)[0]<=lim)hit=true});if(hit)ok+=L}
+    r.gis=ok/all;if(r.gis>.3&&routes.includes(r)){r.q+=12*r.gis;routes.sort((a,b)=>b.q-a.q);if(cur==='results'||cur==='search')list()}}catch{}}
 function chart(r){const s=$('ele'),e=r.ele,lo=Math.min(...e),hi=Math.max(...e),sp=Math.max(hi-lo,30),X=i=>i/(e.length-1)*100,Y=z=>92-(z-lo)/sp*80,d=e.map((z,i)=>(i?'L':'M')+X(i).toFixed(2)+' '+Y(z).toFixed(2)).join(''),base=`Low ${ft(lo).toLocaleString()} ft, high ${ft(hi).toLocaleString()} ft. Slide a finger along the chart to see where you are.`;
   s.innerHTML=`<path d="${d}L100 100L0 100Z" fill="#1f8a43" opacity=".3"/><path d="${d}" fill="none" stroke="#1f8a43" stroke-width="3" vector-effect="non-scaling-stroke"/><path id="cur" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>`;$('eleT').textContent=base;
   const p=along(r.pts,e.length);s.onpointerdown=s.onpointermove=v=>{const b=s.getBoundingClientRect(),i=Math.max(0,Math.min(e.length-1,Math.round((v.clientX-b.left)/b.width*(e.length-1))));$('cur').setAttribute('d',`M${X(i)} 0V100`);$('eleT').textContent=`${(r.len/MI*i/(e.length-1)).toFixed(1)} mi in: ${ft(e[i]).toLocaleString()} ft`;
@@ -588,7 +607,7 @@ function home(){getPicks();job++;busy=false;$('results').classList.remove('busy'
 let left=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){left=Date.now();return}if(rec)wake();else if(left&&Date.now()-left>5*6e4)home()});
 addEventListener('pageshow',e=>{if(e.persisted&&!rec)home()});
 $('form').addEventListener('submit',e=>{e.preventDefault();document.activeElement?.blur();run()});
-$('more').onclick=()=>run(true);
+$('more').onclick=()=>{if(pool.length)return run(true);$('only').checked=false;mine[mode]=read();run()};
 $('filters').ontoggle=e=>{if(e.target.open&&cur==='search'&&snapAt)snapTo(0)};
 $('gps').onclick=async()=>{$('place').value='';try{await locate();view('search')}catch(e){alertLine(e.message)}};
 // A recording that got cut off (tab closed, phone died) is kept, not lost.
