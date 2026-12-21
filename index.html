@@ -121,7 +121,7 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
   <div id="recBox" class="sec" hidden><div class="hd" style="margin:0"><h3 style="margin:0">Recent searches</h3><button class="back" type="button" id="recClear" style="padding:0;text-decoration:underline;text-underline-offset:4px">Clear</button></div><div id="recent"></div></div>
   <div class="info"><p><b>Look before you run.</b> Calm scores come from the type of road or path on OpenStreetMap. The app can't see speed limits, blind curves, missing shoulders, loose dogs, hunting season, closures or washouts. Check Street View on any road you don't know.</p>
   <p>For overnight trips, check permits, camping rules, water and weather with whoever manages the land.</p>
-  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 5.</p></div>
+  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 5.1.</p></div>
 </section>
 <section data-v="results" id="results" hidden>
   <div class="hd"><p id="status" role="status"></p><button class="pill" type="button" id="edit">New search</button></div><div id="load"></div>
@@ -129,7 +129,7 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
 </section>
 <section data-v="detail" hidden><div id="detail"></div></section>
 <section data-v="saved" hidden><h2>Saved routes</h2><div id="saved" style="margin-top:12px"></div></section>
-<section data-v="activity" hidden><h2>Activity</h2><div id="acts"></div><button class="big" type="button" id="free">Start a run, no route</button></section>
+<section data-v="activity" hidden><h2>Activity</h2><div id="auto" class="sec" role="status" hidden><p id="autoT"></p><button type="button" class="pill" id="undo" style="margin-top:8px">Keep going</button></div><div id="acts"></div><button class="big" type="button" id="free">Start a run, no route</button></section>
 </div></main>
 <nav aria-label="Main"><button type="button" data-t="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Explore</button><button type="button" data-t="saved"><svg class="i" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/></svg>Saved</button><button type="button" data-t="activity"><svg class="i" viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 14 3-6h4"/></svg>Activity</button></nav>
 <div id="live" hidden><p id="liveText" role="status"></p><div class="nums"><div><b id="lTime">0:00</b><span>time</span></div><div><b id="lDist">0.00</b><span>miles</span></div><div><b id="lPace">--</b><span>min/mile</span></div></div>
@@ -343,7 +343,7 @@ const cover=()=>wide.matches?0:sheet.offsetHeight-y+58;
  g.onpointerup=g.onpointercancel=()=>{if(sy===null)return;sy=null;sheet.classList.remove('drag');if(moved<6)return;const s=stops();snapTo(s.map((v,i)=>[Math.abs(v-y),i]).sort((a,b)=>a[0]-b[0])[0][1])};
  g.onclick=()=>{if(moved<6)snapTo(snapAt===0?1:snapAt===1?0:1);moved=0}}
 addEventListener('resize',()=>snapTo(snapAt));
-function view(v){cur=v;if(v==='search')recents();document.querySelectorAll('[data-v]').forEach(e=>e.hidden=e.dataset.v!==v);const tab=v==='saved'||v==='activity'?v:v==='detail'&&from==='saved'?'saved':'search';
+function view(v){cur=v;if(v!=='activity')$('auto').hidden=true;if(v==='search')recents();document.querySelectorAll('[data-v]').forEach(e=>e.hidden=e.dataset.v!==v);const tab=v==='saved'||v==='activity'?v:v==='detail'&&from==='saved'?'saved':'search';
   document.querySelectorAll('[data-t]').forEach(b=>b.dataset.t===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));$('body').scrollTop=0;if(snapAt===2||v==='search')snapTo(1);
   $('resume').hidden=!(routes.length||busy);$('resume').textContent=busy?'Searching...':`Back to ${routes.length} route${routes.length===1?'':'s'}`;if(v==='saved'||v==='activity')list()}
 document.querySelector('nav').onclick=e=>{const t=e.target.closest('[data-t]')?.dataset.t;if(!t)return;if(t==='search'){view('search')}else{view(t);clearMap()}};
@@ -528,7 +528,7 @@ function half(r){let n=0;const o=[];for(const c of r.cues){if(n+c.len>=r.len/2-1
 function list(){$('list').innerHTML=routes.map(card).join('');$('saved').innerHTML=saved.map(card).join('')||'<p class="note">Tap the heart on any route and it shows up here.</p>';
   const wk=Date.now()-7*864e5,w=acts.filter(a=>a.at>wk),sumD=w.reduce((n,a)=>n+a.d,0),sumT=w.reduce((n,a)=>n+a.s,0);
   $('acts').innerHTML=(acts.length?`<div class="nums" style="grid-template-columns:repeat(3,1fr)"><div><b>${(sumD/MI).toFixed(1)}</b><span>miles, last 7 days</span></div><div><b>${hm(sumT/60)}</b><span>moving</span></div><div><b>${w.length}</b><span>${w.length===1?'activity':'activities'}</span></div></div>`:'<p class="note" style="margin-top:12px">Start a route and tap Finish. Your distance, time and pace land here.</p>')+
-  acts.map(a=>`<article class="card" data-act="${a.at}">${a.pts.length>1?thumb(a.pts):'<span class="thumb"></span>'}<div><h3><button type="button" data-a="act">${esc(a.name)}</button></h3><p class="mt">${(a.d/MI).toFixed(2)} mi · ${clock(a.s)} · ${pace(a)}</p><p class="note">${new Date(a.at).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</p></div><button type="button" class="save" data-a="delact" aria-label="Delete activity"><svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></article>`).join('')}
+  acts.map(a=>`<article class="card" data-act="${a.at}">${a.pts.length>1?thumb(a.pts):'<span class="thumb"></span>'}<div><h3><button type="button" data-a="act">${esc(a.name)}</button></h3><p class="mt">${(a.d/MI).toFixed(2)} mi · ${clock(a.s)} · ${pace(a)}</p><p class="note">${new Date(a.at).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}${a.auto?', finished for you':''}</p><p class="note" style="position:relative;z-index:2"><button type="button" data-a="fixt" style="border:0;background:none;padding:8px 0;font:inherit;color:inherit;text-decoration:underline">Fix time</button></p></div><button type="button" class="save" data-a="delact" aria-label="Delete activity"><svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></article>`).join('')}
 function open(r){from=cur==='saved'?'saved':'results';shown=r;view('detail');detail(r);draw(r);if(r.up==null){r.asked=false;climb(r)}}
 function detail(r){const t=$('detail').querySelector('details')?.open;
   $('detail').innerHTML=`<div data-k="${esc(r.key)}"><div class="hd" style="margin:0"><button class="back" type="button" data-a="back"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>${from==='saved'?'Saved':'Routes'}</button>${heart(r)}</div>
@@ -554,7 +554,9 @@ function chart(r){const s=$('ele'),e=r.ele,lo=Math.min(...e),hi=Math.max(...e),s
     if(map){if(!dot)dot=L.circleMarker(p[i],{radius:8,color:'#fff',weight:3,fillColor:'#26160b',fillOpacity:1}).addTo(layer);dot.setLatLng(p[i])}};
   s.onpointerleave=()=>{$('cur').removeAttribute('d');$('eleT').textContent=base;dot?.remove();dot=null}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
-  const act=b.closest('[data-act]');if(act){const x=acts.find(v=>v.at==act.dataset.act);if(!x)return;if(a==='delact'){if(b.dataset.sure){acts=acts.filter(v=>v!==x);save('acts',acts);list();clearMap()}else{b.dataset.sure=1;b.style.color='var(--warn)';b.setAttribute('aria-label','Tap again to delete');b.innerHTML='<b style="font-size:13px">Sure?</b>'}}else if(x.pts.length>1&&map){clearMap();L.polyline(x.pts,{color:css('bike'),weight:6}).addTo(layer);fit(x.pts)}return}
+  const act=b.closest('[data-act]');if(act){const x=acts.find(v=>v.at==act.dataset.act);if(!x)return;if(a==='fixt'){const p=b.parentNode;p.innerHTML='<input aria-label="Correct time, like 39:30" placeholder="39:30" style="width:96px;font-size:16px"> <button type="button" class="pill" data-a="sett">Save</button>';p.firstChild.value=clock(x.s);p.firstChild.select()}
+    else if(a==='sett'){const i=b.parentNode.querySelector('input'),v=i.value.trim(),n=/^\d+(:[0-5]?\d){0,2}$/.test(v)?v.includes(':')?v.split(':').reduce((n,k)=>n*60+ +k,0):v*60:0;if(n>0&&n<2e5){x.s=n;save('acts',acts);list()}else{i.style.borderColor='var(--warn)';i.focus()}}
+    else if(a==='delact'){if(b.dataset.sure){acts=acts.filter(v=>v!==x);save('acts',acts);list();clearMap()}else{b.dataset.sure=1;b.style.color='var(--warn)';b.setAttribute('aria-label','Tap again to delete');b.innerHTML='<b style="font-size:13px">Sure?</b>'}}else if(x.pts.length>1&&map){clearMap();L.polyline(x.pts,{color:css('bike'),weight:6}).addTo(layer);fit(x.pts)}return}
   const k=b.closest('[data-k]')?.dataset.k,r=(shown?.key===k&&shown)||routes.find(x=>x.key===k)||saved.find(x=>x.key===k);if(!r)return;
   if(a==='open')open(r);
   if(a==='back'){view(from);if(from==='results')drawAll();else clearMap()}
@@ -572,33 +574,52 @@ const pace=a=>a.d>80?clock(a.s/(a.d/MI))+' /mi':'no pace';
 let watch=null,lock=null,tick=null;
 async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 const freeName=()=>{const h=new Date().getHours();return(h<5?'Night':h<11?'Morning':h<14?'Lunch':h<17?'Afternoon':h<21?'Evening':'Night')+(mode==='hike'?' hike':' run')};
+// Forgot to tap Finish? Runs end after 2 minutes in one spot, hikes after 30 (people stop to eat). The stopped time is cut off.
+let log=[],dark=0,beat=0,undo=null;const LIM=()=>rec.hike?18e5:12e4,calmLog=()=>{log=[];dark=0};
+const mid=a=>[...a].sort((x,y)=>x-y)[a.length>>1];
+function still(me,acc){if(!rec?.on||acc>100)return;dark=0;const now=Date.now(),last=log[log.length-1],m={t:now,me,d:rec.d,n:rec.pts.length,s:secs()},lim=LIM();
+  if(last&&now-last.t>lim){if(meters(last.me,me)<=Math.max(30,acc))return finish(back(),1);log=[m];return}
+  if(!last||now-last.t>=2000)log.push(m);while(log.length>2&&log[0].t<now-lim-2e4)log.shift();
+  if(log[0].t>now-lim)return;const w=log.filter(q=>q.t>=now-lim),c=[mid(w.map(q=>q.me[0])),mid(w.map(q=>q.me[1]))],i=log.findIndex(q=>meters(c,q.me)<=15);
+  // The full time has to pass after you got there, so slowing down for a long light doesn't count.
+  if(i<0||now-log[i].t<lim||meters(c,me)>25)return;const at=log.slice(i);if(at.filter(q=>meters(c,q.me)<=25).length>=at.length*.85)finish(log[i])}
+// The moment you reached the last known spot.
+function back(){let i=log.length-1;const c=log[i].me;while(i&&meters(log[i-1].me,c)<=15)i--;return log[i]}
+function pulse(){const now=Date.now(),dt=now-beat;beat=now;if(!rec?.on||!log.length||dt>5000)return;dark+=dt;
+  // Some phones go quiet when you stand still, so ask once in a while. No signal at all for 10 minutes (an hour on a hike) also ends it.
+  if(dark>(rec.hike?36e5:6e5))return finish(back(),0,1);
+  if(dark>20000&&Math.floor(dark/15000)!==Math.floor((dark-dt)/15000)){const a=rec;navigator.geolocation.getCurrentPosition(p=>{if(rec===a)still([p.coords.latitude,p.coords.longitude],p.coords.accuracy||0)},()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:12000})}}
+function finish(m,slept,lost){if(m.d<80){calmLog();return}const lim=LIM()/6e4,r=following,full={...rec,s:secs()},a={...rec,s:m.s,d:m.d,pts:rec.pts.slice(0,m.n),auto:1};end();keepAct(a);undo={r,a:slept||lost?full:a,at:a.at};navigator.vibrate?.(300);
+  view('activity');$('autoT').textContent=(lost?'No GPS for a long while':`You stopped for over ${lim} minutes`)+`, so I finished and saved this one. The time ends where you stopped.`;$('auto').hidden=false;clearMap();if(a.pts.length>1&&map){L.polyline(a.pts,{color:css('bike'),weight:6}).addTo(layer);fit(a.pts)}}
 const secs=()=>rec.s+(rec.on?(Date.now()-rec.on)/1000:0);
 function stats(){if(!rec)return;const s=secs();$('lTime').textContent=clock(s);$('lDist').textContent=(rec.d/MI).toFixed(2);$('lPace').textContent=rec.d>80?clock(s/(rec.d/MI)):'--';if(Date.now()-rec.kept>10000){rec.kept=Date.now();save('live',{...rec,s,on:0})}}
 function chrome(on){for(const e of[sheet,document.querySelector('nav'),document.querySelector('.top')])e.hidden=on;$('live').hidden=!on;if(map)setTimeout(()=>map.invalidateSize())}
-function follow(r){if(!navigator.geolocation){alertLine('This browser has no location.');return}
-  following=r;rec={at:Date.now(),name:r?title(r):freeName(),d:0,s:0,on:Date.now(),pts:[],kept:Date.now()};
-  chrome(true);$('lEnd').hidden=true;$('lRun').hidden=false;$('pause').textContent='Pause';$('live').className='';$('liveText').textContent='Waiting for GPS...';stats();tick=setInterval(stats,1000);wake();
-  let prev=0;const cum=[0];if(r)for(let i=1;i<r.pts.length;i++)cum.push(cum[i-1]+meters(r.pts[i-1],r.pts[i]));if(r)draw(r);else clearMap();
+function follow(r,old){if(!navigator.geolocation){alertLine('This browser has no location.');return}
+  following=r;rec={at:Date.now(),name:r?title(r):freeName(),d:0,s:0,on:Date.now(),pts:[],kept:Date.now(),hike:r?r.act==='hike':mode==='hike',prev:0,...(old?{...old,auto:0,on:Date.now(),gap:true}:{})};calmLog();beat=Date.now();
+  chrome(true);$('lEnd').hidden=true;$('lRun').hidden=false;$('pause').textContent='Pause';$('live').className='';$('liveText').textContent='Waiting for GPS...';stats();tick=setInterval(()=>{stats();pulse()},1000);wake();
+  let prev=rec.prev;const cum=[0];if(r)for(let i=1;i<r.pts.length;i++)cum.push(cum[i-1]+meters(r.pts[i-1],r.pts[i]));if(r)draw(r);else clearMap();
   const trail=map&&L.polyline([],{color:'#1769e0',weight:4}).addTo(layer);
   watch=navigator.geolocation.watchPosition(p=>{const me=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy||0;
     if(map){if(!liveMark)liveMark=L.circleMarker(me,{radius:9,color:'#fff',weight:3,fillColor:'#1769e0',fillOpacity:1}).addTo(map);liveMark.setLatLng(me);map.setView(me,Math.max(map.getZoom(),16))}
     if(rec.on&&acc<=40){const q=rec.pts[rec.pts.length-1],m=q?meters(q,me):0;if(!q||rec.gap){rec.pts.push(me);rec.gap=false}else if(m>Math.max(6,acc*.6)){rec.d+=m;rec.pts.push(me)}trail?.setLatLngs(rec.pts);stats()}
+    still(me,acc);if(!rec)return;
     if(!r){$('liveText').textContent=acc>40?'Weak GPS signal...':'Recording';return}
     // Look near the last known spot first, so an out and back doesn't jump to the return leg.
     let off=1e9,prog=prev;const scan=(a,b)=>{for(let i=1;i<r.pts.length;i++){if(cum[i]<a||cum[i-1]>b)continue;const A=r.pts[i-1],B=r.pts[i],kx=Math.cos(A[0]*R2),bx=(B[1]-A[1])*kx,by=B[0]-A[0],px=(me[1]-A[1])*kx,py=me[0]-A[0],f=Math.max(0,Math.min(1,(px*bx+py*by)/(bx*bx+by*by||1))),d=Math.hypot(px-bx*f,py-by*f)*111195;if(d<off-1){off=d;prog=cum[i-1]+(cum[i]-cum[i-1])*f}}};
     scan(prev-100,prev+400);if(off>60)scan(0,r.len);
-    const lost=off>60+Math.min(60,acc);if(!lost)prev=prog;const left=((r.len-prev)/MI).toFixed(2);$('live').classList.toggle('lost',lost);
+    const lost=off>60+Math.min(60,acc);if(!lost)prev=rec.prev=prog;const left=((r.len-prev)/MI).toFixed(2);$('live').classList.toggle('lost',lost);
     $('liveText').textContent=lost?`Off route by ${Math.round(off*3.281/50)*50} ft`:prev>r.len-40&&rec.d>r.len/2?'You made it! Tap Finish.':r.turn&&prev<r.len/2?`${left} mi to go, turn around in ${((r.len/2-prev)/MI).toFixed(2)}`:`${left} mi to go`},
     e=>{$('liveText').textContent=e.code===1?'Location is turned off for this page.':'Lost GPS. Still trying...'},{enableHighAccuracy:true,maximumAge:2000})}
-function hold(){if(rec.on){rec.s=secs();rec.on=0;rec.gap=true}}
+function hold(){if(rec.on){rec.s=secs();rec.on=0;rec.gap=true;calmLog()}}
 function end(){if(watch!=null)navigator.geolocation.clearWatch(watch);clearInterval(tick);watch=following=rec=null;save('live',null);liveMark?.remove();liveMark=null;lock?.release?.().catch(()=>{});lock=null;chrome(false)}
-function keepAct(a){const step=Math.ceil(a.pts.length/800)||1;acts=[{at:a.at,name:a.name,d:a.d,s:a.s,pts:a.pts.filter((_,i)=>i%step===0||i===a.pts.length-1).map(p=>p.map(v=>+v.toFixed(5)))},...acts];while(!save('acts',acts)&&acts.some(x=>x.pts.length)){const o=[...acts].reverse().find(x=>x.pts.length);o.pts=[]}}
+function keepAct(a){const step=Math.ceil(a.pts.length/800)||1;acts=[{at:a.at,name:a.name,d:a.d,s:a.s,...(a.auto?{auto:1}:{}),pts:a.pts.filter((_,i)=>i%step===0||i===a.pts.length-1).map(p=>p.map(v=>+v.toFixed(5)))},...acts];while(!save('acts',acts)&&acts.some(x=>x.pts.length)){const o=[...acts].reverse().find(x=>x.pts.length);o.pts=[]}}
 $('pause').onclick=()=>{if(rec.on){hold();$('pause').textContent='Resume';$('liveText').textContent='Paused'}else{rec.on=Date.now();$('pause').textContent='Pause'}};
 $('stop').onclick=()=>{hold();stats();$('lRun').hidden=true;$('lEnd').hidden=false;$('live').className='';$('liveText').textContent='Nice work. Save this one?'};
 $('back').onclick=()=>{rec.on=Date.now();$('pause').textContent='Pause';$('lRun').hidden=false;$('lEnd').hidden=true};
 $('keep').onclick=()=>{const a=rec;end();keepAct(a);view('activity');clearMap();if(a.pts.length>1&&map){L.polyline(a.pts,{color:css('bike'),weight:6}).addTo(layer);fit(a.pts)}};
 $('toss').onclick=()=>{const r=following;end();if(r){view('detail');detail(r);draw(r)}else{clearMap();view(cur)}};
 $('free').onclick=$('just').onclick=()=>{job++;busy=false;$('results').classList.remove('busy');follow(null)};
+$('undo').onclick=()=>{const u=undo;if(!u||rec)return;undo=null;acts=acts.filter(x=>x.at!==u.at);save('acts',acts);list();view('search');follow(u.r,u.a)};
 function alertLine(t){view('results');say(t,1)}
 // A clean home screen: cancels any search and clears the last one. Saved routes, activity and history stay.
 function home(){getPicks();job++;busy=false;$('results').classList.remove('busy');routes=[];pool=[];ctx=shown=here=null;mode='lunch';mine=personal(load('settings',{}));$('place').value='';$('place').dataset.set='';$('filters').open=false;meMark?.remove();map?.closePopup();clearMap();fill();list();view('search');snapTo(1);
