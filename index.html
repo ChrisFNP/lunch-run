@@ -111,7 +111,7 @@ footer p+p{margin-top:8px}
   <footer>
     <p><b>Look before you run.</b> Calm scores come from the type of road or path on OpenStreetMap. The app can't see speed limits, blind curves, missing shoulders, loose dogs, hunting season, closures or washouts. Use the Street View button on any road you don't know.</p>
     <p>For overnight trips, check permits, camping rules, water and weather with whoever manages the land.</p>
-    <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Settings and saved routes stay on this device. Version 2.1.</p>
+    <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Settings and saved routes stay on this device. Version 2.2.</p>
   </footer>
 </section>
 </main>
@@ -429,8 +429,6 @@ function along(pts,n){let L=0;const c=[0];for(let i=1;i<pts.length;i++)c.push(L+
 /* ---------- cards ---------- */
 const mins=r=>r.len/MI*r.pace+(r.up||0)/10*(r.act==='hike'?1:.5),hm=m=>m<90?Math.round(m)+' min':Math.floor(Math.round(m)/60)+' h '+Math.round(m)%60+' min';
 const SH={loop:'Loop',oab:'Out and back',lolli:'Part loop'},ll=p=>p[0].toFixed(5)+','+p[1].toFixed(5);
-function gmaps(r){const n=/Android|iPhone|iPad|Mobile/.test(navigator.userAgent)?3:8,half=r.shape==='oab'&&r.turn,pts=half?r.pts.slice(0,(r.pts.length+1)/2):r.pts,w=along(pts,n+2).slice(1,-1);
-  return'https://www.google.com/maps/dir/?api=1&travelmode=walking&origin='+ll(pts[0])+'&destination='+ll(pts[pts.length-1])+'&waypoints='+encodeURIComponent(w.map(ll).join('|'))}
 function card(r,isSaved){const top=r.cues.slice().sort((a,b)=>b.len-a.len).find(c=>!/^Unnamed/.test(c.name)),t=mins(r),flags=[];
   if(r.budget&&t>r.budget+1)flags.push(`Hills could put you about ${Math.ceil(t-r.budget)} min over.`);
   if(r.by.busy>0)flags.push(`${(r.by.busy/MI).toFixed(1)} mi is on a busy road.`);
@@ -443,7 +441,6 @@ function card(r,isSaved){const top=r.cues.slice().sort((a,b)=>b.len-a.len).find(
   <details><summary>Turn by turn</summary><ol>${(r.shape==='oab'?half(r):r.cues).map(c=>`<li>${esc(c.name)}, ${(c.len/MI).toFixed(2)} mi</li>`).join('')}${r.shape==='oab'?'<li>Turn around and retrace</li>':''}</ol></details>
   <div class="acts"><button type="button" data-a="show" class="main">Show on map</button><button type="button" data-a="follow" class="main">Follow live</button>
   ${r.home?'':`<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=driving&amp;destination=${ll(r.pts[0])}">Drive to start</a>`}
-  <a target="_blank" rel="noopener" href="${esc(gmaps(r))}">Google Maps</a>
   <a target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${ll(r.worst)}">Street View, ${r.worstRisk>.1?'riskiest road':'start'}</a>
   <button type="button" data-a="gpx">GPX for my watch</button><button type="button" data-a="${isSaved?'del':'save'}">${isSaved?'Remove':saved.some(x=>x.key===r.key)?'Saved':'Save'}</button></div></article>`}
 function half(r){let n=0;const o=[];for(const c of r.cues){if(n+c.len>=r.len/2-1){o.push({name:c.name,len:r.len/2-n});break}n+=c.len;o.push(c)}return o}
