@@ -111,7 +111,7 @@ footer p+p{margin-top:8px}
   <footer>
     <p><b>Look before you run.</b> Calm scores come from the type of road or path on OpenStreetMap. The app can't see speed limits, blind curves, missing shoulders, loose dogs, hunting season, closures or washouts. Use the Street View button on any road you don't know.</p>
     <p>For overnight trips, check permits, camping rules, water and weather with whoever manages the land.</p>
-    <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Settings and saved routes stay on this device. Version 2.</p>
+    <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Settings and saved routes stay on this device. Version 2.1.</p>
   </footer>
 </section>
 </main>
@@ -360,10 +360,12 @@ const nice=n=>{n=n.replace(/^ANST\b.*/i,'Appalachian Trail').replace(/^MST\b.*/i
 async function locate(){
   const typed=$('place').value.trim();
   if(typed&&typed===$('place').dataset.set&&here)return;
+  const co=/^(-?\d{1,2}(?:\.\d+)?)[,\s]+(-?\d{1,3}(?:\.\d+)?)$/.exec(typed);
+  if(co&&Math.abs(co[1])<=85&&Math.abs(co[2])<=180)return setHere([+co[1],+co[2]],typed);
   if(typed){say('Finding '+typed+'...');let ll;
     try{const j=await get('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(typed));if(j[0])ll=[+j[0].lat,+j[0].lon]}catch{}
     if(!ll)try{const j=await get('https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(typed));const c=j.features?.[0]?.geometry.coordinates;if(c)ll=[c[1],c[0]]}catch{}
-    if(!ll)throw Error('Could not find that place. Try a town or full address, or tap the map.');
+    if(!ll)throw Error('Could not find that place. Try a town, a full address or coordinates, or tap the map.');
     return setHere(ll,typed)}
   say('Getting your location...');
   if(!navigator.geolocation)throw Error('This browser has no location. Type a place or tap the map.');
