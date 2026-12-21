@@ -55,7 +55,8 @@ form input:not([type=checkbox]),form select{width:100%;height:50px;margin-top:4p
 .chips label:has(:checked){border-color:var(--ink)}
 .chips input{width:20px;height:20px;accent-color:#1f8a43}
 summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
-#go{position:sticky;bottom:-12px;z-index:2}#go,.big{background:var(--go);color:#26160b;border:0;border-radius:14px;min-height:58px;font-size:20px;font-weight:800;width:100%;margin-top:12px}
+#just{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;margin-top:10px;border:2px solid var(--ink);border-radius:14px;background:none;font-size:18px;font-weight:800}
+#go{position:sticky;bottom:-12px;z-index:2}#go,.big{background:var(--go);color:#26160b;border:0;border-radius:14px;min-height:56px;font-size:20px;font-weight:800;width:100%;margin-top:6px}
 #sum,.note{font-size:14px;color:var(--soft)}#sum{margin-top:10px}
 #status{font-weight:600;font-size:18px;line-height:1.3}#status.err{color:var(--warn);font-size:16px}
 .busy #load{display:block}#load{display:none;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--line) 0 40%,var(--go) 40% 60%,var(--line) 60%);background-size:300% 100%;animation:m 1.2s linear infinite;margin-bottom:12px}@keyframes m{from{background-position:100% 0}to{background-position:0 0}}
@@ -112,10 +113,12 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
   </details>
   <button id="go">Find my run</button>
   </form>
+  <button type="button" id="just"><svg class="i" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z" fill="currentColor"/></svg><span>Just start, no route</span></button>
+  <p class="note" style="text-align:center;margin-top:6px">Maps your path and tracks time, distance and pace.</p>
   <div id="recBox" class="sec" hidden><div class="hd" style="margin:0"><h3 style="margin:0">Recent searches</h3><button class="back" type="button" id="recClear" style="padding:0;text-decoration:underline;text-underline-offset:4px">Clear</button></div><div id="recent"></div></div>
   <div class="info"><p><b>Look before you run.</b> Calm scores come from the type of road or path on OpenStreetMap. The app can't see speed limits, blind curves, missing shoulders, loose dogs, hunting season, closures or washouts. Check Street View on any road you don't know.</p>
   <p>For overnight trips, check permits, camping rules, water and weather with whoever manages the land.</p>
-  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 3.2.</p></div>
+  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 3.3.</p></div>
 </section>
 <section data-v="results" id="results" hidden>
   <div class="hd"><p id="status" role="status"></p><button class="pill" type="button" id="edit">New search</button></div><div id="load"></div>
@@ -123,7 +126,7 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
 </section>
 <section data-v="detail" hidden><div id="detail"></div></section>
 <section data-v="saved" hidden><h2>Saved routes</h2><div id="saved" style="margin-top:12px"></div></section>
-<section data-v="activity" hidden><h2>Activity</h2><div id="acts"></div><button class="big" type="button" id="free">Record without a route</button></section>
+<section data-v="activity" hidden><h2>Activity</h2><div id="acts"></div><button class="big" type="button" id="free">Start a run, no route</button></section>
 </div></main>
 <nav aria-label="Main"><button type="button" data-t="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Explore</button><button type="button" data-t="saved"><svg class="i" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/></svg>Saved</button><button type="button" data-t="activity"><svg class="i" viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 14 3-6h4"/></svg>Activity</button></nav>
 <div id="live" hidden><p id="liveText" role="status"></p><div class="nums"><div><b id="lTime">0:00</b><span>time</span></div><div><b id="lDist">0.00</b><span>miles</span></div><div><b id="lPace">--</b><span>min/mile</span></div></div>
@@ -309,7 +312,7 @@ function plan(s,driveMin=0){ // miles this start can give you
   return Math.min(s.cap,(s.amt-s.buf-2*driveMin)/s.pace)}
 function sum(){const s=read(),t=s.by==='time',m=plan(s);$('amtLab').textContent=t?'Minutes I have':'Miles I want';$('capBox').hidden=$('bufBox').hidden=!t;
   $('go').textContent=mode==='hike'?'Find my hike':'Find my run';
-  $('sum').textContent=t?(m>=.5?`Up to ${m.toFixed(1)} miles from your door, less if you drive. Drive time both ways and ${s.buf} min to change come out of your ${s.amt}.`:'That leaves no time to run. Add minutes or cut the changing time.')
+  $('sum').textContent=t?(m>=.5?`Up to ${m.toFixed(1)} mi, less if you drive. Saves ${s.buf} min to change.`:'That leaves no time to run. Add minutes or cut the changing time.')
     :`About ${s.amt} miles, starting within ${s.drive} ${s.driveUnit==='mi'?'miles':'minutes'} of driving.`}
 $('form').addEventListener('input',e=>{if(e.target.id==='place')return;if(e.target.id==='by')$('amt').value=$('by').value==='time'?(mode==='hike'?300:45):4;mine[mode]=read();save('settings',personal(mine));sum()});
 $('presets').addEventListener('click',e=>{const p=e.target.dataset.p;if(p){mode=p;fill()}});
@@ -540,11 +543,12 @@ const clock=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60
 const pace=a=>a.d>80?clock(a.s/(a.d/MI))+' /mi':'no pace';
 let watch=null,lock=null,tick=null;
 async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
+const freeName=()=>{const h=new Date().getHours();return(h<5?'Night':h<11?'Morning':h<14?'Lunch':h<17?'Afternoon':h<21?'Evening':'Night')+(mode==='hike'?' hike':' run')};
 const secs=()=>rec.s+(rec.on?(Date.now()-rec.on)/1000:0);
 function stats(){if(!rec)return;const s=secs();$('lTime').textContent=clock(s);$('lDist').textContent=(rec.d/MI).toFixed(2);$('lPace').textContent=rec.d>80?clock(s/(rec.d/MI)):'--';if(Date.now()-rec.kept>10000){rec.kept=Date.now();save('live',{...rec,s,on:0})}}
 function chrome(on){for(const e of[sheet,document.querySelector('nav'),document.querySelector('.top')])e.hidden=on;$('live').hidden=!on;if(map)setTimeout(()=>map.invalidateSize())}
 function follow(r){if(!navigator.geolocation){alertLine('This browser has no location.');return}
-  following=r;rec={at:Date.now(),name:r?title(r):'Free run',d:0,s:0,on:Date.now(),pts:[],kept:Date.now()};
+  following=r;rec={at:Date.now(),name:r?title(r):freeName(),d:0,s:0,on:Date.now(),pts:[],kept:Date.now()};
   chrome(true);$('lEnd').hidden=true;$('lRun').hidden=false;$('pause').textContent='Pause';$('live').className='';$('liveText').textContent='Waiting for GPS...';stats();tick=setInterval(stats,1000);wake();
   let prev=0;const cum=[0];if(r)for(let i=1;i<r.pts.length;i++)cum.push(cum[i-1]+meters(r.pts[i-1],r.pts[i]));if(r)draw(r);else clearMap();
   const trail=map&&L.polyline([],{color:'#1769e0',weight:4}).addTo(layer);
@@ -565,8 +569,8 @@ $('pause').onclick=()=>{if(rec.on){hold();$('pause').textContent='Resume';$('liv
 $('stop').onclick=()=>{hold();stats();$('lRun').hidden=true;$('lEnd').hidden=false;$('live').className='';$('liveText').textContent='Nice work. Save this one?'};
 $('back').onclick=()=>{rec.on=Date.now();$('pause').textContent='Pause';$('lRun').hidden=false;$('lEnd').hidden=true};
 $('keep').onclick=()=>{const a=rec;end();keepAct(a);view('activity');clearMap();if(a.pts.length>1&&map){L.polyline(a.pts,{color:css('bike'),weight:6}).addTo(layer);fit(a.pts)}};
-$('toss').onclick=()=>{const r=following;end();if(r){view('detail');detail(r);draw(r)}};
-$('free').onclick=()=>follow(null);
+$('toss').onclick=()=>{const r=following;end();if(r){view('detail');detail(r);draw(r)}else{clearMap();view(cur)}};
+$('free').onclick=$('just').onclick=()=>{job++;busy=false;$('results').classList.remove('busy');follow(null)};
 function alertLine(t){view('results');say(t,1)}
 // A clean home screen: cancels any search and clears the last one. Saved routes, activity and history stay.
 function home(){job++;busy=false;$('results').classList.remove('busy');routes=[];pool=[];ctx=shown=here=null;mode='lunch';mine=personal(load('settings',{}));$('place').value='';$('place').dataset.set='';$('filters').open=false;meMark?.remove();map?.closePopup();clearMap();fill();list();view('search');snapTo(1);
