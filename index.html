@@ -461,7 +461,7 @@ async function run(more){
     else{const wrong=s.shape==='loop'&&!routes.some(r=>r.shape==='loop');say(`${routes.length} route${routes.length>1?'s':''}, best first.${wrong?' No true loop fit here, so these are the closest.':''}`)}
     $('moreBox').hidden=!pool.length;
   }catch(e){if(e===OLD||me!==job)return;say(e.message||'Something went wrong. Try again.',1)}
-  busy=false;$('results').classList.remove('busy');list()}
+  busy=false;$('results').classList.remove('busy');list();if(cur==='search'){$('resume').hidden=!routes.length;$('resume').textContent=`Back to ${routes.length} route${routes.length===1?'':'s'}`}}
 let seq=0;
 function add(rs,s){if(!rs.length)return;routes=best([...routes,...rs],5);routes.forEach(r=>r.key??='r'+Date.now()+seq++);list();drawAll();routes.forEach(climb)}
 async function climb(r){if(r.up!=null||r.asked)return;r.asked=true;
