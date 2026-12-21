@@ -55,8 +55,7 @@ form input:not([type=checkbox]),form select{width:100%;height:50px;margin-top:4p
 .chips label:has(:checked){border-color:var(--ink)}
 .chips input{width:20px;height:20px;accent-color:#1f8a43}
 summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
-#go,.big{background:var(--go);color:#26160b;border:0;border-radius:14px;min-height:58px;font-size:20px;font-weight:800;width:100%;margin-top:12px}
-#go:disabled{opacity:.6}
+#go{position:sticky;bottom:-12px;z-index:2}#go,.big{background:var(--go);color:#26160b;border:0;border-radius:14px;min-height:58px;font-size:20px;font-weight:800;width:100%;margin-top:12px}
 #sum,.note{font-size:14px;color:var(--soft)}#sum{margin-top:10px}
 #status{font-weight:600;font-size:18px;line-height:1.3}#status.err{color:var(--warn);font-size:16px}
 .busy #load{display:block}#load{display:none;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--line) 0 40%,var(--go) 40% 60%,var(--line) 60%);background-size:300% 100%;animation:m 1.2s linear infinite;margin-bottom:12px}@keyframes m{from{background-position:100% 0}to{background-position:0 0}}
@@ -95,12 +94,11 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
 <button class="fab" type="button" id="layers" aria-label="Change map style"><svg class="i" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg></button>
 <main id="sheet"><button id="grip" type="button" aria-label="Resize panel"></button><div id="body">
 <section data-v="search">
-  <h1>Lunch Run</h1>
-  <form id="form">
+  <div class="hd" style="margin:0"><h1>Lunch Run</h1><button class="pill" type="button" id="resume" hidden></button></div>
+  <form id="form" novalidate>
   <div class="seg" id="presets" role="group" aria-label="Trip type"><button type="button" data-p="lunch">Lunch run</button><button type="button" data-p="long">Long run</button><button type="button" data-p="hike">Weekend hike</button></div>
   <div class="row"><label><span id="amtLab">Minutes I have</span><input id="amt" type="number" inputmode="decimal" min="1" step="any" required></label>
   <label>Plan by<select id="by"><option value="time">Time</option><option value="dist">Distance</option></select></label></div>
-  <button id="go">Find my run</button>
   <p id="sum"></p>
   <details id="filters"><summary>Filters</summary>
     <div class="row" style="margin-top:0"><label>Drive up to<span class="unit"><input id="drive" type="number" inputmode="decimal" min="0" step="any" required><select id="driveUnit" aria-label="Drive unit"><option value="min">min</option><option value="mi">miles</option></select></span></label>
@@ -109,13 +107,15 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
     <div class="chips"><label><input type="checkbox" id="pTrail">Trails</label><label><input type="checkbox" id="pBike">Bike routes</label><label><input type="checkbox" id="pQuiet">Quiet roads</label><label><input type="checkbox" id="strict">Never use busy roads</label></div>
     <div class="row"><label>Pace, min/mi<input id="pace" type="number" inputmode="decimal" min="4" max="60" step="any" required></label>
     <label id="capBox">Longest, mi<input id="cap" type="number" inputmode="decimal" min="1" step="any" required></label><label id="bufBox">Change, min<input id="buf" type="number" inputmode="decimal" min="0" step="any" required></label></div>
-  </details></form>
+  </details>
+  <button id="go">Find my run</button>
+  </form>
   <div class="info"><p><b>Look before you run.</b> Calm scores come from the type of road or path on OpenStreetMap. The app can't see speed limits, blind curves, missing shoulders, loose dogs, hunting season, closures or washouts. Check Street View on any road you don't know.</p>
   <p>For overnight trips, check permits, camping rules, water and weather with whoever manages the land.</p>
-  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Settings, saved routes and recorded activities stay on this device. Version 3.</p></div>
+  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Settings, saved routes and recorded activities stay on this device. Version 3.1.</p></div>
 </section>
 <section data-v="results" id="results" hidden>
-  <div class="hd"><p id="status" role="status"></p><button class="pill" type="button" id="edit">Edit search</button></div><div id="load"></div>
+  <div class="hd"><p id="status" role="status"></p><button class="pill" type="button" id="edit">New search</button></div><div id="load"></div>
   <div id="list"></div><div id="moreBox" hidden><button class="big" id="more" type="button">Show me different routes</button></div>
 </section>
 <section data-v="detail" hidden><div id="detail"></div></section>
@@ -297,8 +297,8 @@ let mode=load('mode','lunch'),mine=load('settings',{}),here=load('here',null),gp
 if(!PRE[mode])mode='lunch';
 
 /* ---------- form ---------- */
-const read=()=>Object.fromEntries(F.map(k=>[k,$(k).type==='checkbox'?$(k).checked:$(k).tagName==='SELECT'?$(k).value:+$(k).value]));
-function fill(){const v={...PRE[mode],...mine[mode]};F.forEach(k=>$(k).type==='checkbox'?$(k).checked=v[k]:$(k).value=v[k]);
+const read=()=>{const o={};for(const k of F){const e=$(k);if(e.type==='checkbox')o[k]=e.checked;else if(e.tagName==='SELECT')o[k]=e.value;else{const n=parseFloat(e.value);o[k]=e.value===''||!(n>=0)||(k!=='drive'&&k!=='buf'&&!n)?(k==='amt'?0:PRE[mode][k]):n}}return o};
+function fill(){const v={...PRE[mode],...mine[mode]};if(!(v.amt>0))v.amt=PRE[mode].amt;F.forEach(k=>$(k).type==='checkbox'?$(k).checked=v[k]:$(k).value=v[k]);
   document.querySelectorAll('#presets button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===mode));sum()}
 function plan(s,driveMin=0){ // miles this start can give you
   if(s.by==='dist')return s.amt;
@@ -307,7 +307,7 @@ function sum(){const s=read(),t=s.by==='time',m=plan(s);$('amtLab').textContent=
   $('go').textContent=mode==='hike'?'Find my hike':'Find my run';
   $('sum').textContent=t?(m>=.5?`Up to ${m.toFixed(1)} miles from your door, less if you drive. Drive time both ways and ${s.buf} min to change come out of your ${s.amt}.`:'That leaves no time to run. Add minutes or cut the changing time.')
     :`About ${s.amt} miles, starting within ${s.drive} ${s.driveUnit==='mi'?'miles':'minutes'} of driving.`}
-$('form').addEventListener('input',e=>{if(e.target.id==='place')return;if(e.target.id==='by')$('amt').value=$('by').value==='time'?45:4;mine[mode]=read();save('settings',mine);sum()});
+$('form').addEventListener('input',e=>{if(e.target.id==='place')return;if(e.target.id==='by')$('amt').value=$('by').value==='time'?(mode==='hike'?300:45):4;mine[mode]=read();save('settings',mine);sum()});
 $('presets').addEventListener('click',e=>{const p=e.target.dataset.p;if(p){mode=p;save('mode',p);fill()}});
 
 
@@ -324,9 +324,9 @@ const cover=()=>wide.matches?0:sheet.offsetHeight-y+58;
 addEventListener('resize',()=>snapTo(snapAt));
 function view(v){cur=v;document.querySelectorAll('[data-v]').forEach(e=>e.hidden=e.dataset.v!==v);const tab=v==='saved'||v==='activity'?v:v==='detail'&&from==='saved'?'saved':'search';
   document.querySelectorAll('[data-t]').forEach(b=>b.dataset.t===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));$('body').scrollTop=0;if(snapAt===2||v==='search')snapTo(1);
-  if(v==='saved'||v==='activity')list()}
-document.querySelector('nav').onclick=e=>{const t=e.target.closest('[data-t]')?.dataset.t;if(!t)return;if(t==='search'){if(cur==='search'||!routes.length)view('search');else if(cur==='results')view('search');else{view('results');drawAll()}}else{view(t);clearMap()}};
-$('edit').onclick=()=>view('search');
+  $('resume').hidden=!(routes.length||busy);$('resume').textContent=busy?'Searching...':`Back to ${routes.length} route${routes.length===1?'':'s'}`;if(v==='saved'||v==='activity')list()}
+document.querySelector('nav').onclick=e=>{const t=e.target.closest('[data-t]')?.dataset.t;if(!t)return;if(t==='search'){view('search')}else{view(t);clearMap()}};
+$('edit').onclick=()=>view('search');$('resume').onclick=()=>{view('results');drawAll()};
 
 /* ---------- map ---------- */
 const map=window.L?L.map('map',{zoomControl:false}).setView(here||[39.5,-96],here?13:4):null;
@@ -335,7 +335,7 @@ if(map){const osm='&copy; <a href="https://www.openstreetmap.org/copyright">Open
   const base=[['Street map',L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:osm})],['Topo map',gov('USGSTopo')],['Satellite',gov('USGSImageryTopo')]];
   let b=Math.min(2,Math.max(0,load('base',0)|0));base[b][1].addTo(map);map.attributionControl.setPosition('topright').setPrefix('');
   $('layers').onclick=()=>{base[b][1].remove();b=(b+1)%3;base[b][1].addTo(map);save('base',b);$('layers').setAttribute('aria-label','Map style: '+base[b][0]+'. Tap to change')};
-  layer=L.layerGroup().addTo(map);map.on('click',e=>{if(!rec&&(cur==='search'||cur==='results')&&!busy){setHere([e.latlng.lat,e.latlng.lng],'Pin on map');view('search')}})}
+  layer=L.layerGroup().addTo(map);map.on('click',e=>{if(rec||(cur!=='search'&&cur!=='results'))return;const d=document.createElement('button');d.type='button';d.textContent='Start from here';d.className='pill';d.onclick=()=>{map.closePopup();setHere([e.latlng.lat,e.latlng.lng],'Pin on map');view('search')};L.popup({closeButton:false,offset:[0,-4]}).setLatLng(e.latlng).setContent(d).openOn(map)})}
 const css=c=>getComputedStyle(document.documentElement).getPropertyValue('--'+c).trim();
 function say(t,err){$('status').textContent=t;$('status').className=err?'err':''}
 function fit(p){map.invalidateSize();map.fitBounds(L.latLngBounds(p),{paddingTopLeft:[wide.matches?460:30,130],paddingBottomRight:[30,Math.min(innerHeight*.6,cover())+24],maxZoom:16})}
@@ -367,10 +367,10 @@ async function pool8(list,f){const out=[];let i=0;await Promise.all(Array.from({
 const xy=(p,z)=>toW(p).map(v=>v/WORLD*2**z);
 async function start(){if(!tpl)try{tpl=(await get('https://tiles.openfreemap.org/planet')).tiles[0]}catch(e){throw Error('Could not reach the trail map (tiles.openfreemap.org: '+(e.name==='AbortError'?'timed out':e.message)+'). Check your signal, or any ad or tracker blocker, and try again.')}}
 async function area(circles,label){ // [[ll,radius m]] -> zoom 14 tiles
-  await start();const need=new Map();for(const[p,rad]of circles){const[cx,cy]=xy(p,TZ),u=40075016*Math.cos(p[0]*R2)/2**TZ,n=rad/u;
+  const me=job;await start();const need=new Map();for(const[p,rad]of circles){const[cx,cy]=xy(p,TZ),u=40075016*Math.cos(p[0]*R2)/2**TZ,n=rad/u;
     for(let x=Math.floor(cx-n);x<=cx+n;x++)for(let y=Math.floor(cy-n);y<=cy+n;y++)if(Math.hypot(Math.max(x-cx,0,cx-x-1),Math.max(y-cy,0,cy-y-1))<=n)need.set(x+'/'+y,{x,y})}
-  let done=0,bad=0,why='';const all=[...need.values()],got=await pool8(all,async t=>{let layers=null;try{layers=await tile(TZ,t.x,t.y,['transportation','transportation_name','poi'])}catch(e){bad++;why=e.name==='AbortError'?'timed out':e.message}
-    if(++done%4===0&&label)say(label+' '+Math.round(done/all.length*100)+'%');return layers&&{...t,layers}});
+  let done=0,bad=0,why='';const all=[...need.values()],got=await pool8(all,async t=>{if(me!==job)return null;let layers=null;try{layers=await tile(TZ,t.x,t.y,['transportation','transportation_name','poi'])}catch(e){bad++;why=e.name==='AbortError'?'timed out':e.message}
+    if(++done%4===0&&label&&me===job)say(label+' '+Math.round(done/all.length*100)+'%');return layers&&{...t,layers}});
   if(bad>all.length*.15)throw Error(`The trail map only partly loaded (${bad} of ${all.length} pieces failed: ${why}). Try again.`);
   return got.filter(Boolean)}
 const reach=T=>T>13000?T*.32:T*.42;
@@ -395,7 +395,7 @@ async function parks(rad){await start();const z=rad>40000?9:10,[cx,cy]=xy(here,z
   return[...list,...c.filter(s=>s.m>800)].map(s=>({...s,r:s.m*(.5+Math.random())})).sort((a,b)=>b.r-a.r)}
 const nice=n=>{n=n.replace(/^ANST\b.*/i,'Appalachian Trail').replace(/^MST\b.*/i,'Mountains to Sea Trail').replace(/\bMTN\b/gi,'Mountain').trim();return n===n.toUpperCase()?n.toLowerCase().replace(/(^|[\s\-\/(])([a-z])/g,(m,a,b)=>a+b.toUpperCase()):n};
 async function locate(){
-  const typed=$('place').value.trim();
+  const typed=$('place').value.trim(),me0=job;
   if(typed&&typed===$('place').dataset.set&&here)return;
   const co=/^(-?\d{1,2}(?:\.\d+)?)[,\s]+(-?\d{1,3}(?:\.\d+)?)$/.exec(typed);
   if(co&&Math.abs(co[1])<=85&&Math.abs(co[2])<=180)return setHere([+co[1],+co[2]],typed);
@@ -403,10 +403,14 @@ async function locate(){
     try{const j=await get('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(typed));if(j[0])ll=[+j[0].lat,+j[0].lon]}catch{}
     if(!ll)try{const j=await get('https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(typed));const c=j.features?.[0]?.geometry.coordinates;if(c)ll=[c[1],c[0]]}catch{}
     if(!ll)throw Error('Could not find that place. Try a town, a full address or coordinates, or tap the map.');
-    return setHere(ll,typed)}
+    if(me0!==job)throw OLD;return setHere(ll,typed)}
   say('Getting your location...');
   if(!navigator.geolocation)throw Error('This browser has no location. Type a place or tap the map.');
-  const p=await new Promise((y,n)=>navigator.geolocation.getCurrentPosition(y,e=>n(Error(e.code===1?'Location is turned off for this page. Allow it in your browser settings, type a place, or tap the map.':'Could not get a GPS fix. Type a place or tap the map.')),{enableHighAccuracy:true,timeout:15000,maximumAge:60000}));
+  const me=job,ask=o=>new Promise((y,n)=>navigator.geolocation.getCurrentPosition(y,n,o)),off='Location is turned off for this page. Allow it in your browser settings, type a place, or tap the map.';
+  let t;const late=new Promise((_,n)=>t=setTimeout(()=>n({code:9}),25000));
+  let p;try{p=await Promise.race([late,ask({enableHighAccuracy:true,timeout:10000,maximumAge:60000}).catch(e=>{if(e.code===1)throw e;return ask({enableHighAccuracy:false,timeout:10000,maximumAge:600000})})])}
+  catch(e){throw Error(e.code===1?off:e.code===9?'Your phone never answered the location request. Look for a location prompt, type a place, or tap the map.':'Could not get a GPS fix. Try again outside, type a place, or tap the map.')}finally{clearTimeout(t)}
+  if(me!==job)throw OLD;
   setHere([p.coords.latitude,p.coords.longitude])}
 async function drives(from,spots){ // adds min and mi to each spot
   const est=s=>{const m=meters(from,s.ll)*1.35;s.mi=m/MI;s.min=m/1000/(m>20000?75:45)*60;s.est=true};
@@ -427,34 +431,37 @@ async function solve(tiles,spots,s){
     // Best two per start, so one spot can't fill the whole list.
     all.push(...best(rs,x.home&&!s.drive?3:2));await rest()}
   return all}
+const OLD=Error('replaced');let job=0;
 async function run(more){
-  if(busy)return;busy=true;$('go').disabled=$('more').disabled=true;$('moreBox').hidden=true;$('results').classList.add('busy');
+  const me=++job,ck=async p=>{const v=await p;if(me!==job)throw OLD;return v};
+  busy=true;$('moreBox').hidden=true;$('resume').hidden=true;$('results').classList.add('busy');view('results');say('Starting...');
   try{
     const s=more?ctx.s:read();
-    if(!more){if(s.by==='time'&&plan(s)<.75)throw Error('That leaves no time to run. Add minutes or cut the changing time.');
+    if(!more){if(!(s.amt>0))throw Error('Enter how many '+(s.by==='time'?'minutes you have.':'miles you want.'));
+      if(s.by==='time'&&!(plan(s)>=.75))throw Error('That leaves no time to run. Add minutes or cut the changing time.');
       if(s.amt>40&&s.by==='dist')throw Error('40 miles is the most this can search at once. Try planning it one day at a time.');
       if(s.drive>120)throw Error('Keep the drive to 120 or less so the search can finish.');
-      routes=[];shown=null;view('results');list();await locate()}
+      routes=[];shown=null;list();clearMap();await ck(locate())}
     const T=plan(s)*MI,rad=Math.min(110000,s.driveUnit==='mi'?s.drive*MI*.9:s.drive*(s.drive>20?1100:850)),p={trail:s.pTrail,bike:s.pBike,quiet:s.pQuiet,strict:s.strict};
     if(!more){pool=[];
       if(mode!=='hike'||!s.drive){const l='Reading the roads and trails around you...';say(l);
-        add(await solve(await area([[here,reach(T)]],l),[{ll:here,home:true,name:'From where you are',min:0,mi:0}],s),s)}
+        add(await ck(solve(await ck(area([[here,reach(T)]],l)),[{ll:here,home:true,name:'From where you are',min:0,mi:0}],s)),s)}
       if(s.drive){const wide=rad>7000;
         if(!wide||mode!=='hike'){const l=routes.length?'First routes are up. Checking spots a short drive away...':'Checking spots a short drive away...';say(l);await rest();
-          const g=buildGraph(await area([[here,Math.min(rad,5000)]],l),p),d=trailDoors(g,here,Math.min(rad,5000),1500,1200).filter(x=>x.d>400).map(x=>({ll:x.ll,name:g.nameOf(x.e)||(x.e.c==='bike'?'Bike path':'Trail')+' access',kind:'Trail'}));
-          pool=(await inReach(d,s)).slice(0,wide?3:12)}
-        if(wide){if(!routes.length)say('Looking for parks and trailheads within your drive...');pool.push(...await inReach(await parks(rad),s))}}
+          const g=buildGraph(await ck(area([[here,Math.min(rad,5000)]],l)),p),d=trailDoors(g,here,Math.min(rad,5000),1500,1200).filter(x=>x.d>400).map(x=>({ll:x.ll,name:g.nameOf(x.e)||(x.e.c==='bike'?'Bike path':'Trail')+' access',kind:'Trail'}));
+          pool=(await ck(inReach(d,s))).slice(0,wide?3:12)}
+        if(wide){if(!routes.length)say('Looking for parks and trailheads within your drive...');pool.push(...await ck(inReach(await ck(parks(rad)),s)))}}
       ctx={s,T}}
     else{routes=[];shown=null;list()}
     // Go down the list until there are enough good ones, without trying forever.
     const small=T<=13000;let hits=0;
     for(let tried=0;pool.length&&tried<(small?6:7)&&hits<3;){const b=pool.splice(0,small?3:1);tried+=b.length;const l=small?'Checking spots a short drive away...':`Checking ${b[0].name}...`;say(l);
-      try{const rs=await solve(await area(b.map(x=>[x.ll,reach(T)+(x.wide?1500:0)]),l),b,s);if(rs.length){hits+=new Set(rs.map(r=>r.place)).size;add(rs,s)}}catch(e){if(!pool.length&&!routes.length)throw e}}
+      try{const rs=await ck(solve(await ck(area(b.map(x=>[x.ll,reach(T)+(x.wide?1500:0)]),l)),b,s));if(rs.length){hits+=new Set(rs.map(r=>r.place)).size;add(rs,s)}}catch(e){if(e===OLD||!pool.length&&!routes.length)throw e}}
     if(!routes.length)say(pool.length?'Nothing there fit. Try the next set of starting points.':'No route fits those settings. Try a longer drive, a different distance, any shape, or allowing busy roads.',1);
     else{const wrong=s.shape==='loop'&&!routes.some(r=>r.shape==='loop');say(`${routes.length} route${routes.length>1?'s':''}, best first.${wrong?' No true loop fit here, so these are the closest.':''}`)}
     $('moreBox').hidden=!pool.length;
-  }catch(e){say(e.message||'Something went wrong. Try again.',1)}
-  busy=false;$('go').disabled=$('more').disabled=false;$('results').classList.remove('busy');list()}
+  }catch(e){if(e===OLD||me!==job)return;say(e.message||'Something went wrong. Try again.',1)}
+  busy=false;$('results').classList.remove('busy');list()}
 let seq=0;
 function add(rs,s){if(!rs.length)return;routes=best([...routes,...rs],5);routes.forEach(r=>r.key??='r'+Date.now()+seq++);list();drawAll();routes.forEach(climb)}
 async function climb(r){if(r.up!=null||r.asked)return;r.asked=true;
@@ -549,9 +556,10 @@ $('keep').onclick=()=>{const a=rec;end();keepAct(a);view('activity');clearMap();
 $('toss').onclick=()=>{const r=following;end();if(r){view('detail');detail(r);draw(r)}};
 $('free').onclick=()=>follow(null);
 function alertLine(t){view('results');say(t,1)}
-document.addEventListener('visibilitychange',()=>{if(rec&&!document.hidden)wake()});
+let left=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){left=Date.now();return}if(rec)wake();else if(left&&Date.now()-left>20*6e4&&cur!=='search'){view('search')}});
 $('form').addEventListener('submit',e=>{e.preventDefault();document.activeElement?.blur();run()});
 $('more').onclick=()=>run(true);
+$('filters').ontoggle=e=>{if(e.target.open&&cur==='search'&&snapAt)snapTo(0)};
 $('gps').onclick=async()=>{$('place').value='';try{await locate();view('search')}catch(e){alertLine(e.message)}};
 // A recording that got cut off (tab closed, phone died) is kept, not lost.
 {const l=load('live',null);if(l&&l.d>80){keepAct({...l,name:l.name+' (cut off)'})}save('live',null)}
