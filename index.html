@@ -82,12 +82,14 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
 #live .nums{grid-template-columns:repeat(3,1fr);margin:8px 0 12px}#live .nums b{font-size:32px;font-variant-numeric:tabular-nums}#live .nums span{color:inherit}
 #liveText{font-weight:600}#live.lost{background:#a01f17;color:#fff}
 #live .row button{border:2px solid currentColor;border-radius:14px;background:none;min-height:54px;font-weight:800}#live .row .main{background:var(--go);color:#26160b;border-color:var(--go)}
+.rec{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:start;border:0;border-top:1px solid var(--line);background:none;padding:10px 0}.rec b{display:block;line-height:1.3}.rec svg{color:var(--soft)}
 .info{margin-top:26px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--soft)}.info p+p{margin-top:8px}
 @media(min-width:900px){#sheet{left:12px;right:auto;width:420px;bottom:calc(var(--tabs) + 12px);height:calc(100dvh - var(--tabs) - 94px);border-radius:20px;transform:none!important}#grip{display:none}#body{padding-top:16px;--hid:0px!important}.top{width:420px}#live{left:12px;right:auto;width:420px;bottom:12px;border-radius:20px}nav{width:100%;justify-content:center}nav button{flex:0 0 130px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<script>/* old #go shortcuts now just open the home screen */if(location.hash)history.replaceState(null,"",location.pathname+location.search);addEventListener("load",()=>setTimeout(()=>{document.activeElement?.blur?.();document.getElementById("body").scrollTop=0},50))</script>
 <div id="map" aria-label="Route map"></div>
 <div class="top"><label><span class="sr">Starting from</span><input id="place" form="form" placeholder="Start: my location" autocomplete="off" enterkeyhint="search"></label>
 <button type="button" id="gps" aria-label="Use my location"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
@@ -110,9 +112,10 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
   </details>
   <button id="go">Find my run</button>
   </form>
+  <div id="recBox" class="sec" hidden><div class="hd" style="margin:0"><h3 style="margin:0">Recent searches</h3><button class="back" type="button" id="recClear" style="padding:0;text-decoration:underline;text-underline-offset:4px">Clear</button></div><div id="recent"></div></div>
   <div class="info"><p><b>Look before you run.</b> Calm scores come from the type of road or path on OpenStreetMap. The app can't see speed limits, blind curves, missing shoulders, loose dogs, hunting season, closures or washouts. Check Street View on any road you don't know.</p>
   <p>For overnight trips, check permits, camping rules, water and weather with whoever manages the land.</p>
-  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Settings, saved routes and recorded activities stay on this device. Version 3.1.</p></div>
+  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 3.2.</p></div>
 </section>
 <section data-v="results" id="results" hidden>
   <div class="hd"><p id="status" role="status"></p><button class="pill" type="button" id="edit">New search</button></div><div id="load"></div>
@@ -293,8 +296,9 @@ const PRE={
   long:{by:'dist',amt:10,drive:15,driveUnit:'min',shape:'any',pTrail:true,pBike:true,pQuiet:true,strict:true,pace:10,cap:30,buf:0},
   hike:{by:'dist',amt:15,drive:60,driveUnit:'mi',shape:'loop',pTrail:true,pBike:false,pQuiet:false,strict:true,pace:30,cap:40,buf:0}};
 const F=['by','amt','drive','driveUnit','shape','pTrail','pBike','pQuiet','strict','pace','cap','buf'];
-let mode=load('mode','lunch'),mine=load('settings',{}),here=load('here',null),gpsHere=false,routes=[],shown=null,pool=[],ctx=null,saved=load('saved',[]),acts=load('acts',[]),busy=false,cur='search',from='search',following=null,rec=null;
-if(!PRE[mode])mode='lunch';
+const KEEP=['pace','cap','buf'],personal=o=>Object.fromEntries(Object.keys(PRE).map(m=>[m,Object.fromEntries(KEEP.filter(k=>o?.[m]?.[k]>=0).map(k=>[k,o[m][k]]))]));
+let mode='lunch',mine=personal(load('settings',{})),recent=load('recent',[]),here=null,gpsHere=false,routes=[],shown=null,pool=[],ctx=null,saved=load('saved',[]),acts=load('acts',[]),busy=false,cur='search',from='search',following=null,rec=null;
+try{localStorage.removeItem('lunchrun.here');localStorage.removeItem('lunchrun.mode')}catch{}
 
 /* ---------- form ---------- */
 const read=()=>{const o={};for(const k of F){const e=$(k);if(e.type==='checkbox')o[k]=e.checked;else if(e.tagName==='SELECT')o[k]=e.value;else{const n=parseFloat(e.value);o[k]=e.value===''||!(n>=0)||(k!=='drive'&&k!=='buf'&&!n)?(k==='amt'?0:PRE[mode][k]):n}}return o};
@@ -307,9 +311,17 @@ function sum(){const s=read(),t=s.by==='time',m=plan(s);$('amtLab').textContent=
   $('go').textContent=mode==='hike'?'Find my hike':'Find my run';
   $('sum').textContent=t?(m>=.5?`Up to ${m.toFixed(1)} miles from your door, less if you drive. Drive time both ways and ${s.buf} min to change come out of your ${s.amt}.`:'That leaves no time to run. Add minutes or cut the changing time.')
     :`About ${s.amt} miles, starting within ${s.drive} ${s.driveUnit==='mi'?'miles':'minutes'} of driving.`}
-$('form').addEventListener('input',e=>{if(e.target.id==='place')return;if(e.target.id==='by')$('amt').value=$('by').value==='time'?(mode==='hike'?300:45):4;mine[mode]=read();save('settings',mine);sum()});
-$('presets').addEventListener('click',e=>{const p=e.target.dataset.p;if(p){mode=p;save('mode',p);fill()}});
+$('form').addEventListener('input',e=>{if(e.target.id==='place')return;if(e.target.id==='by')$('amt').value=$('by').value==='time'?(mode==='hike'?300:45):4;mine[mode]=read();save('settings',personal(mine));sum()});
+$('presets').addEventListener('click',e=>{const p=e.target.dataset.p;if(p){mode=p;fill()}});
 
+
+/* ---------- recent searches ---------- */
+const NAME={lunch:'Lunch run',long:'Long run',hike:'Weekend hike'};
+const ago=t=>{const m=(Date.now()-t)/6e4;return m<2?'just now':m<60?Math.round(m)+' min ago':m<1440?Math.round(m/60)+' hr ago':m<2880?'yesterday':new Date(t).toLocaleDateString([],{month:'short',day:'numeric'})};
+function recents(){$('recBox').hidden=!recent.length;$('recent').innerHTML=recent.map((x,i)=>`<button type="button" class="rec" data-r="${i}"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>${NAME[x.mode]}, ${x.s.amt} ${x.s.by==='time'?'min':'mi'}${x.s.shape==='any'?'':x.s.shape==='loop'?' loop':' out and back'}</b><span class="note">${esc(x.place||'My location')}, ${x.s.drive?`up to ${x.s.drive} ${x.s.driveUnit==='mi'?'mi':'min'} drive`:'no driving'}, ${ago(x.at)}</span></span></button>`).join('')}
+function remember(s){const label=$('place').value.trim(),x={at:Date.now(),mode,s,place:label,ll:label?here:null},k=v=>JSON.stringify([v.mode,v.s,v.place]);recent=[x,...recent.filter(v=>k(v)!==k(x))].slice(0,8);save('recent',recent)}
+$('recent').onclick=e=>{const b=e.target.closest('[data-r]'),x=b&&recent[b.dataset.r];if(!x)return;mode=x.mode;mine[mode]={...x.s};fill();if(x.ll)setHere(x.ll,x.place);else{$('place').value='';$('place').dataset.set=''}run()};
+$('recClear').onclick=()=>{recent=[];save('recent',recent);recents()};
 
 /* ---------- sheet and tabs ---------- */
 const wide=matchMedia('(min-width:900px)'),sheet=$('sheet');let snapAt=1,y=0;
@@ -322,7 +334,7 @@ const cover=()=>wide.matches?0:sheet.offsetHeight-y+58;
  g.onpointerup=g.onpointercancel=()=>{if(sy===null)return;sy=null;sheet.classList.remove('drag');if(moved<6)return;const s=stops();snapTo(s.map((v,i)=>[Math.abs(v-y),i]).sort((a,b)=>a[0]-b[0])[0][1])};
  g.onclick=()=>{if(moved<6)snapTo(snapAt===0?1:snapAt===1?0:1);moved=0}}
 addEventListener('resize',()=>snapTo(snapAt));
-function view(v){cur=v;document.querySelectorAll('[data-v]').forEach(e=>e.hidden=e.dataset.v!==v);const tab=v==='saved'||v==='activity'?v:v==='detail'&&from==='saved'?'saved':'search';
+function view(v){cur=v;if(v==='search')recents();document.querySelectorAll('[data-v]').forEach(e=>e.hidden=e.dataset.v!==v);const tab=v==='saved'||v==='activity'?v:v==='detail'&&from==='saved'?'saved':'search';
   document.querySelectorAll('[data-t]').forEach(b=>b.dataset.t===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));$('body').scrollTop=0;if(snapAt===2||v==='search')snapTo(1);
   $('resume').hidden=!(routes.length||busy);$('resume').textContent=busy?'Searching...':`Back to ${routes.length} route${routes.length===1?'':'s'}`;if(v==='saved'||v==='activity')list()}
 document.querySelector('nav').onclick=e=>{const t=e.target.closest('[data-t]')?.dataset.t;if(!t)return;if(t==='search'){view('search')}else{view(t);clearMap()}};
@@ -339,7 +351,7 @@ if(map){const osm='&copy; <a href="https://www.openstreetmap.org/copyright">Open
 const css=c=>getComputedStyle(document.documentElement).getPropertyValue('--'+c).trim();
 function say(t,err){$('status').textContent=t;$('status').className=err?'err':''}
 function fit(p){map.invalidateSize();map.fitBounds(L.latLngBounds(p),{paddingTopLeft:[wide.matches?460:30,130],paddingBottomRight:[30,Math.min(innerHeight*.6,cover())+24],maxZoom:16})}
-function setHere(ll,label){here=ll.map(x=>+x.toFixed(5));gpsHere=!label;save('here',here);$('place').value=label||'';$('place').dataset.set=label||'';
+function setHere(ll,label){here=ll.map(x=>+x.toFixed(5));gpsHere=!label;$('place').value=label||'';$('place').dataset.set=label||'';
   if(map){meMark?.remove();meMark=L.circleMarker(here,{radius:8,color:'#fff',weight:3,fillColor:'#1769e0',fillOpacity:1}).addTo(map);map.setView(here,Math.max(map.getZoom(),13),{animate:false});if(!wide.matches)map.panBy([0,cover()/2-60],{animate:false})}}
 function clearMap(){layer?.clearLayers();dot=null}
 function line(r){L.polyline(r.pts,{color:'#fff',weight:10,opacity:.95,interactive:false}).addTo(layer);
@@ -441,7 +453,7 @@ async function run(more){
       if(s.by==='time'&&!(plan(s)>=.75))throw Error('That leaves no time to run. Add minutes or cut the changing time.');
       if(s.amt>40&&s.by==='dist')throw Error('40 miles is the most this can search at once. Try planning it one day at a time.');
       if(s.drive>120)throw Error('Keep the drive to 120 or less so the search can finish.');
-      routes=[];shown=null;list();clearMap();await ck(locate())}
+      routes=[];shown=null;list();clearMap();await ck(locate());remember(s)}
     const T=plan(s)*MI,rad=Math.min(110000,s.driveUnit==='mi'?s.drive*MI*.9:s.drive*(s.drive>20?1100:850)),p={trail:s.pTrail,bike:s.pBike,quiet:s.pQuiet,strict:s.strict};
     if(!more){pool=[];
       if(mode!=='hike'||!s.drive){const l='Reading the roads and trails around you...';say(l);
@@ -556,16 +568,19 @@ $('keep').onclick=()=>{const a=rec;end();keepAct(a);view('activity');clearMap();
 $('toss').onclick=()=>{const r=following;end();if(r){view('detail');detail(r);draw(r)}};
 $('free').onclick=()=>follow(null);
 function alertLine(t){view('results');say(t,1)}
-let left=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){left=Date.now();return}if(rec)wake();else if(left&&Date.now()-left>20*6e4&&cur!=='search'){view('search')}});
+// A clean home screen: cancels any search and clears the last one. Saved routes, activity and history stay.
+function home(){job++;busy=false;$('results').classList.remove('busy');routes=[];pool=[];ctx=shown=here=null;mode='lunch';mine=personal(load('settings',{}));$('place').value='';$('place').dataset.set='';$('filters').open=false;meMark?.remove();map?.closePopup();clearMap();fill();list();view('search');snapTo(1);
+  // Center the map on you, but only if you've already allowed location.
+  const me=job;navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted')navigator.geolocation.getCurrentPosition(q=>{if(me===job&&cur==='search'&&!here&&!$('place').value)setHere([q.coords.latitude,q.coords.longitude])},()=>{},{maximumAge:300000,timeout:15000})}).catch(()=>{})}
+let left=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){left=Date.now();return}if(rec)wake();else if(left&&Date.now()-left>5*6e4)home()});
+addEventListener('pageshow',e=>{if(e.persisted&&!rec)home()});
 $('form').addEventListener('submit',e=>{e.preventDefault();document.activeElement?.blur();run()});
 $('more').onclick=()=>run(true);
 $('filters').ontoggle=e=>{if(e.target.open&&cur==='search'&&snapAt)snapTo(0)};
 $('gps').onclick=async()=>{$('place').value='';try{await locate();view('search')}catch(e){alertLine(e.message)}};
 // A recording that got cut off (tab closed, phone died) is kept, not lost.
 {const l=load('live',null);if(l&&l.d>80){keepAct({...l,name:l.name+' (cut off)'})}save('live',null)}
-fill();list();view('search');snapTo(1);if(here)setHere(here);if(!map)alertLine('The map library did not load. Check your connection and reload.');
-// Bookmark the page with #go on the end and it searches as soon as it opens.
-if(location.hash==='#go'){mode='lunch';fill();run()}
+home();if(!map)alertLine('The map library did not load. Check your connection and reload.');
 }
 </script>
 </body>
