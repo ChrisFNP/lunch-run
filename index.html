@@ -119,7 +119,7 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
   <div id="recBox" class="sec" hidden><div class="hd" style="margin:0"><h3 style="margin:0">Recent searches</h3><button class="back" type="button" id="recClear" style="padding:0;text-decoration:underline;text-underline-offset:4px">Clear</button></div><div id="recent"></div></div>
   <div class="info"><p><b>Look before you run.</b> Calm scores come from the type of road or path on OpenStreetMap. The app can't see speed limits, blind curves, missing shoulders, loose dogs, hunting season, closures or washouts. Check Street View on any road you don't know.</p>
   <p>For overnight trips, check permits, camping rules, water and weather with whoever manages the land.</p>
-  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 4.</p></div>
+  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 4.1.</p></div>
 </section>
 <section data-v="results" id="results" hidden>
   <div class="hd"><p id="status" role="status"></p><button class="pill" type="button" id="edit">New search</button></div><div id="load"></div>
@@ -448,14 +448,14 @@ async function solve(tiles,spots,s){
   for(const x of spots){const mi=plan(s,x.home?0:x.min);if(!(mi>=.75))continue;const T=mi*MI*(s.by==='time'?.94:1),door=x.pick?trailDoors(g,x.ll,3500,T*.4,300).find(d=>d.e.pick===x.pick):x.wide?trailDoors(g,x.ll,4000,T*.4,1500)[0]:null,sn=door?{i:door.i,d:0}:snap(g,x.ll,T*.4,x.home?500:x.pick?2000:1200);if(!sn)continue;
     const lo=s.by==='time'?.8:.9,hi=s.by==='time'?1:1.08;
     const rs=await routesFrom(g,sn.i,T,lo,hi,p,rest);
-    for(const r of rs){r.gid=gid;if(r.pick)r.pickName=pickOf(r)?.name;r.driveMin=x.home?0:x.min;r.driveMi=x.home?0:x.mi;r.est=x.est;r.home=!!x.home;r.gap=sn.d;r.place=x.name;r.kind=x.kind;r.parking=x.home||park.some(q=>meters(q,r.pts[0])<450);r.act=mode==='hike'?'hike':'run';r.pace=s.pace;r.budget=s.by==='time'?s.amt-s.buf-2*r.driveMin:0;r.q=rank(r,p,T)-(r.parking?0:4)}
+    for(const r of rs){r.gid=gid;if(r.pick)r.pickName=pickOf(r)?.name;r.driveMin=x.home?0:x.min;r.driveMi=x.home?0:x.mi;r.est=x.est;r.home=!!x.home;r.gap=sn.d;r.place=x.pick&&!r.pick?'Near '+x.name:x.name;r.kind=x.kind;r.parking=x.home||park.some(q=>meters(q,r.pts[0])<450);r.act=mode==='hike'?'hike':'run';r.pace=s.pace;r.budget=s.by==='time'?s.amt-s.buf-2*r.driveMin:0;r.q=rank(r,p,T)-(r.parking?0:4)}
     // Best two per start, so one spot can't fill the whole list.
     all.push(...best(rs,x.home&&!s.drive?3:2));await rest()}
   return all}
 const OLD=Error('replaced');let job=0;
 async function run(more){
   const me=++job,ck=async p=>{const v=await p;if(me!==job)throw OLD;return v};
-  busy=true;$('moreBox').hidden=true;$('resume').hidden=true;$('results').classList.add('busy');view('results');say('Starting...');
+  busy=true;$('moreBox').hidden=true;$('resume').hidden=true;$('results').classList.add('busy');view('results');if(snapAt!==1)snapTo(1);say('Starting...');
   try{
     const s=more?ctx.s:read();
     if(!more){if(!(s.amt>0))throw Error('Enter how many '+(s.by==='time'?'minutes you have.':'miles you want.'));
