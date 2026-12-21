@@ -66,6 +66,7 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:p
 .thumb{width:96px;height:96px;border-radius:14px;background:var(--panel);display:block}
 .save{position:relative;z-index:1;width:44px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center}
 .save[aria-pressed=true] svg{fill:var(--busy);stroke:var(--busy)}
+.pk{display:inline-block;background:var(--go);color:#26160b;border-radius:8px;padding:1px 8px;font-size:13px;font-weight:800;margin-bottom:3px}
 .mt{font-weight:600;font-size:15px}.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:8px 0 6px}.bar i{display:block}
 .flag{font-size:15px;color:var(--warn);font-weight:600;margin-top:6px}
 .nums{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px;margin:16px 0}
@@ -118,7 +119,7 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
   <div id="recBox" class="sec" hidden><div class="hd" style="margin:0"><h3 style="margin:0">Recent searches</h3><button class="back" type="button" id="recClear" style="padding:0;text-decoration:underline;text-underline-offset:4px">Clear</button></div><div id="recent"></div></div>
   <div class="info"><p><b>Look before you run.</b> Calm scores come from the type of road or path on OpenStreetMap. The app can't see speed limits, blind curves, missing shoulders, loose dogs, hunting season, closures or washouts. Check Street View on any road you don't know.</p>
   <p>For overnight trips, check permits, camping rules, water and weather with whoever manages the land.</p>
-  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 3.3.</p></div>
+  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 4.</p></div>
 </section>
 <section data-v="results" id="results" hidden>
   <div class="hd"><p id="status" role="status"></p><button class="pill" type="button" id="edit">New search</button></div><div id="load"></div>
@@ -223,6 +224,8 @@ function buildGraph(tiles,p){
   const nameOf=e=>{if(e.name===undefined){e.name='';const a=wp[e.a],b=wp[e.b],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],path=e.c==='trail'||e.c==='bike';let bd=8;const ex=b[0]-a[0],ey=b[1]-a[1],eL=Math.hypot(ex,ey);names.near(m,8,s=>{const sx=s.b[0]-s.a[0],sy=s.b[1]-s.a[1];if(Math.abs(ex*sx+ey*sy)<.8*eL*Math.hypot(sx,sy))return;const d=off(m,s.a,s.b)[0]+(s.path===path?0:3);if(d<bd){bd=d;e.name=s.n}})}return e.name};
   return{pt,adj,E,comp,size,nameOf,parking};
 }
+// Posted by runners: "match" is a trail name, "near" is meters around the spot. With both, a name only counts within reach.
+function favor(g,picks){for(const p of picks){const re=p.match&&new RegExp(p.match,'i'),lim=p.near||16000;for(const e of g.E){if(e.pick||e.c==='busy')continue;const a=g.pt[e.a];if(meters(a,p.ll)>lim)continue;if(re?re.test(g.nameOf(e)):true){e.pick=p.id;e.cost*=.4}}}}
 // Places where a road meets a good stretch of trail or bike path.
 function trailDoors(g,from,max,need,minTrail){
   const C=.008,cell=q=>Math.floor(q[0]/C)*100000+Math.floor(q[1]/C),sum=new Map();
@@ -246,20 +249,20 @@ function dijkstra(g,s,maxDist,used,goal){
 }
 function trace(g,d,s,v){const es=[];while(v!==s){const k=d.via[v];if(k<0)return null;es.push(k);v=g.E[k].a===v?g.E[k].b:g.E[k].a}return es.reverse()}
 function describe(g,s,es){
-  let len=0,rep=0,risk=0,u=s;const by={trail:0,bike:0,quiet:0,fair:0,busy:0},cnt=new Map(),pts=[g.pt[s]],cls=[],cues=[];
-  for(const k of es){const e=g.E[k];len+=e.len;by[e.c]+=e.len;risk+=e.len*CLS[e.c].risk;cnt.set(k,(cnt.get(k)||0)+1);
+  let len=0,rep=0,risk=0,u=s;const pk={};const by={trail:0,bike:0,quiet:0,fair:0,busy:0},cnt=new Map(),pts=[g.pt[s]],cls=[],cues=[];
+  for(const k of es){const e=g.E[k];len+=e.len;by[e.c]+=e.len;risk+=e.len*CLS[e.c].risk;if(e.pick)pk[e.pick]=(pk[e.pick]||0)+e.len;cnt.set(k,(cnt.get(k)||0)+1);
     u=e.a===u?e.b:e.a;pts.push(g.pt[u]);cls.push(e.c);
     const nm=(g.nameOf?g.nameOf(e):e.name)||{trail:'Unnamed trail',bike:'Bike path',quiet:'Unnamed road',fair:'Unnamed road',busy:'Unnamed road'}[e.c],q=cues[cues.length-1];
     if(q&&q.name===nm)q.len+=e.len;else cues.push({name:nm,len:e.len})}
   for(const[k,c]of cnt)if(c>1)rep+=g.E[k].len*c;
-  const overlap=len?rep/len:1;
+  const overlap=len?rep/len:1,top=Object.entries(pk).sort((a,b)=>b[1]-a[1])[0],share=top?top[1]/len:0;
   // Fold tiny blips (crossings, connectors) into the leg before them.
   const tidy=[];for(const c of cues){const q=tidy[tidy.length-1];if(q&&(c.len<60||q.name===c.name))q.len+=c.len;else tidy.push({...c})}
   let wi=-1,wr=-1;cls.forEach((c,i)=>{if(CLS[c].risk>wr){wr=CLS[c].risk;wi=i}});
-  return{pts,cls,len,by,overlap,cues:tidy,calm:Math.round(100*(1-risk/len)),worst:wi<0?pts[0]:pts[wi],worstRisk:wr,shape:overlap>.85?'oab':overlap<.35?'loop':'lolli',edges:new Set(es)};
+  return{pick:share>=.5?top[0]:null,share,pts,cls,len,by,overlap,cues:tidy,calm:Math.round(100*(1-risk/len)),worst:wi<0?pts[0]:pts[wi],worstRisk:wr,shape:overlap>.85?'oab':overlap<.35?'loop':'lolli',edges:new Set(es)};
 }
 function rank(r,p,T){const s=c=>r.by[c]/r.len;
-  let q=r.calm+(p.trail?18*s('trail'):0)+(p.bike?14*s('bike'):0)+(p.quiet?8*s('quiet'):0)-35*Math.max(0,1-r.len/T);
+  let q=(r.pick?100+60*r.share:0)+r.calm+(p.trail?18*s('trail'):0)+(p.bike?14*s('bike'):0)+(p.quiet?8*s('quiet'):0)-35*Math.max(0,1-r.len/T);
   if(p.shape==='loop')q-=r.overlap*70;else if(p.shape==='oab')q-=r.shape==='oab'?0:60;else q-=r.overlap*8;
   return q-(r.driveMin||0)*(p.lunch?1:.15)}
 // All good routes from one start. T = target meters, lo/hi = allowed fraction of T.
@@ -286,6 +289,7 @@ async function routesFrom(g,s,T,lo,hi,p,rest){
 }
 // Keep the best ones that aren't near-copies of each other.
 function best(list,n){list.sort((a,b)=>b.q-a.q);const r=[];for(const x of list){if(r.length>=n)break;
+  if(x.pick&&r.filter(y=>y.pick===x.pick).length>=2)continue;
   if(r.some(y=>y.gid===x.gid&&[...x.edges].filter(k=>y.edges.has(k)).length>.6*Math.min(x.edges.size,y.edges.size)))continue;r.push(x)}return r}
 </script>
 
@@ -380,6 +384,8 @@ async function tile(z,x,y,want,tries=2){const k=z+'/'+x+'/'+y;if(cache.has(k))re
     catch(e){if(--tries<=0)throw e}}}
 async function pool8(list,f){const out=[];let i=0;await Promise.all(Array.from({length:8},async()=>{while(i<list.length){const k=i++;out[k]=await f(list[k],k)}}));return out}
 const xy=(p,z)=>toW(p).map(v=>v/WORLD*2**z);
+let PICKS=null;async function getPicks(){if(!PICKS)try{PICKS=(await get('picks.json',{},8000)).filter(p=>p.id&&p.ll)}catch{return[]}return PICKS}
+const pickOf=r=>r.pick&&(PICKS||[]).find(p=>p.id===r.pick);
 async function start(){if(!tpl)try{tpl=(await get('https://tiles.openfreemap.org/planet')).tiles[0]}catch(e){throw Error('Could not reach the trail map (tiles.openfreemap.org: '+(e.name==='AbortError'?'timed out':e.message)+'). Check your signal, or any ad or tracker blocker, and try again.')}}
 async function area(circles,label){ // [[ll,radius m]] -> zoom 14 tiles
   const me=job;await start();const need=new Map();for(const[p,rad]of circles){const[cx,cy]=xy(p,TZ),u=40075016*Math.cos(p[0]*R2)/2**TZ,n=rad/u;
@@ -436,13 +442,13 @@ async function inReach(spots,s){if(!spots.length)return[];const keep=spots.slice
 /* ---------- search ---------- */
 const rest=()=>new Promise(r=>setTimeout(r));
 async function solve(tiles,spots,s){
-  const p={trail:s.pTrail,bike:s.pBike,quiet:s.pQuiet,strict:s.strict,shape:s.shape,lunch:s.by==='time'},g=buildGraph(tiles,p),gid=Math.random();await rest();
+  const p={trail:s.pTrail,bike:s.pBike,quiet:s.pQuiet,strict:s.strict,shape:s.shape,lunch:s.by==='time'},g=buildGraph(tiles,p),gid=Math.random();await rest();const near=(await getPicks()).filter(k=>spots.some(x=>meters(k.ll,x.ll)<25000));if(near.length){favor(g,near);await rest()}
   const park=g.parking;
   const all=[];
-  for(const x of spots){const mi=plan(s,x.home?0:x.min);if(!(mi>=.75))continue;const T=mi*MI*(s.by==='time'?.94:1),door=x.wide?trailDoors(g,x.ll,4000,T*.4,1500)[0]:null,sn=door?{i:door.i,d:0}:snap(g,x.ll,T*.4,x.home?500:1200);if(!sn)continue;
+  for(const x of spots){const mi=plan(s,x.home?0:x.min);if(!(mi>=.75))continue;const T=mi*MI*(s.by==='time'?.94:1),door=x.pick?trailDoors(g,x.ll,3500,T*.4,300).find(d=>d.e.pick===x.pick):x.wide?trailDoors(g,x.ll,4000,T*.4,1500)[0]:null,sn=door?{i:door.i,d:0}:snap(g,x.ll,T*.4,x.home?500:x.pick?2000:1200);if(!sn)continue;
     const lo=s.by==='time'?.8:.9,hi=s.by==='time'?1:1.08;
     const rs=await routesFrom(g,sn.i,T,lo,hi,p,rest);
-    for(const r of rs){r.gid=gid;r.driveMin=x.home?0:x.min;r.driveMi=x.home?0:x.mi;r.est=x.est;r.home=!!x.home;r.gap=sn.d;r.place=x.name;r.kind=x.kind;r.parking=x.home||park.some(q=>meters(q,r.pts[0])<450);r.act=mode==='hike'?'hike':'run';r.pace=s.pace;r.budget=s.by==='time'?s.amt-s.buf-2*r.driveMin:0;r.q=rank(r,p,T)-(r.parking?0:4)}
+    for(const r of rs){r.gid=gid;if(r.pick)r.pickName=pickOf(r)?.name;r.driveMin=x.home?0:x.min;r.driveMi=x.home?0:x.mi;r.est=x.est;r.home=!!x.home;r.gap=sn.d;r.place=x.name;r.kind=x.kind;r.parking=x.home||park.some(q=>meters(q,r.pts[0])<450);r.act=mode==='hike'?'hike':'run';r.pace=s.pace;r.budget=s.by==='time'?s.amt-s.buf-2*r.driveMin:0;r.q=rank(r,p,T)-(r.parking?0:4)}
     // Best two per start, so one spot can't fill the whole list.
     all.push(...best(rs,x.home&&!s.drive?3:2));await rest()}
   return all}
@@ -461,11 +467,13 @@ async function run(more){
     if(!more){pool=[];
       if(mode!=='hike'||!s.drive){const l='Reading the roads and trails around you...';say(l);
         add(await ck(solve(await ck(area([[here,reach(T)]],l)),[{ll:here,home:true,name:'From where you are',min:0,mi:0}],s)),s)}
-      if(s.drive){const wide=rad>7000;
+      if(s.drive){const wide=rad>7000,fav=(await ck(getPicks())).filter(k=>meters(k.ll,here)<=rad&&(mode!=='hike'||k.hike)).map(k=>({ll:k.ll,name:k.name,kind:'Pick',wide:true,pick:k.id}));
         if(!wide||mode!=='hike'){const l=routes.length?'First routes are up. Checking spots a short drive away...':'Checking spots a short drive away...';say(l);await rest();
           const g=buildGraph(await ck(area([[here,Math.min(rad,5000)]],l)),p),d=trailDoors(g,here,Math.min(rad,5000),1500,1200).filter(x=>x.d>400).map(x=>({ll:x.ll,name:g.nameOf(x.e)||(x.e.c==='bike'?'Bike path':'Trail')+' access',kind:'Trail'}));
           pool=(await ck(inReach(d,s))).slice(0,wide?3:12)}
-        if(wide){if(!routes.length)say('Looking for parks and trailheads within your drive...');pool.push(...await ck(inReach(await ck(parks(rad)),s)))}}
+        if(wide){if(!routes.length)say('Looking for parks and trailheads within your drive...');pool.push(...await ck(inReach(await ck(parks(rad)),s)))}
+        // What runners have posted goes to the front of the line.
+        if(fav.length)pool=[...(await ck(inReach(fav,s))).sort((a,b)=>a.min-b.min),...pool]}
       ctx={s,T}}
     else{routes=[];shown=null;list()}
     // Go down the list until there are enough good ones, without trying forever.
@@ -492,7 +500,7 @@ function along(pts,n){let L=0;const c=[0];for(let i=1;i<pts.length;i++)c.push(L+
 /* ---------- cards and detail ---------- */
 const mins=r=>r.len/MI*r.pace+(r.up||0)/10*(r.act==='hike'?1:.5),hm=m=>m<90?Math.round(m)+' min':Math.floor(Math.round(m)/60)+' h '+Math.round(m)%60+' min';
 const SH={loop:'Loop',oab:'Out and back',lolli:'Part loop'},ll=p=>p[0].toFixed(5)+','+p[1].toFixed(5),ft=m=>Math.round(m*3.281/10)*10;
-const title=r=>{const t=r.cues.slice().sort((a,b)=>b.len-a.len).find(c=>!/^Unnamed/.test(c.name));return r.home?(t?t.name:'From where you are'):r.place};
+const title=r=>{if(r.pick&&r.pickName)return r.pickName;const t=r.cues.slice().sort((a,b)=>b.len-a.len).find(c=>!/^Unnamed/.test(c.name));return r.home?(t?t.name:'From where you are'):r.place};
 // Shenandoah National Park's hike rating: square root of 2 x climb (ft) x distance (mi)
 const hard=r=>{if(r.up==null)return'';const v=Math.sqrt(2*r.up*3.281*r.len/MI);return v<50?'Easy':v<100?'Moderate':v<200?'Hard':'Very hard'};
 const HEART='<svg class="i" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/></svg>';
@@ -503,7 +511,7 @@ function thumb(pts,cls){const k=Math.cos(pts[0][0]*R2),X=pts.map(p=>p[1]*k),Y=pt
 const where=r=>r.home?(r.gap>60?'Starts about '+Math.round(r.gap*3.281/50)*50+' ft from you':'Starts where you are'):`${Math.max(1,Math.round(r.driveMin))} min drive${r.driveMi>=1?', '+r.driveMi.toFixed(r.driveMi<10?1:0)+' mi':''}${r.est?' (rough guess)':''}`;
 const heart=r=>`<button type="button" class="save" data-a="save" aria-pressed="${isSaved(r)}" aria-label="${isSaved(r)?'Remove from saved':'Save route'}">${HEART}</button>`;
 function flags(r){const f=[],t=mins(r);if(r.budget&&t>r.budget+1)f.push(`Hills could put you about ${Math.ceil(t-r.budget)} min over.`);if(r.by.busy>0)f.push(`${(r.by.busy/MI).toFixed(1)} mi is on a busy road.`);return f}
-const card=r=>`<article class="card" data-k="${esc(r.key)}">${thumb(r.pts,r.cls)}<div><h3><button type="button" data-a="open">${esc(title(r))}</button></h3><p class="mt">${[hard(r),(r.len/MI).toFixed(1)+' mi',hm(mins(r))].filter(Boolean).join(' · ')}</p><p class="note">${SH[r.shape]}${r.up!=null?', '+ft(r.up).toLocaleString()+' ft climb':''}, calm ${r.calm}/100</p><p class="note">${where(r)}</p>${flags(r).map(f=>`<p class="flag">${f}</p>`).join('')}</div>${heart(r)}</article>`;
+const card=r=>`<article class="card" data-k="${esc(r.key)}">${thumb(r.pts,r.cls)}<div>${r.pick?'<span class="pk">Runners\' pick</span>':''}<h3><button type="button" data-a="open">${esc(title(r))}</button></h3><p class="mt">${[hard(r),(r.len/MI).toFixed(1)+' mi',hm(mins(r))].filter(Boolean).join(' · ')}</p><p class="note">${SH[r.shape]}${r.up!=null?', '+ft(r.up).toLocaleString()+' ft climb':''}, calm ${r.calm}/100</p><p class="note">${where(r)}</p>${flags(r).map(f=>`<p class="flag">${f}</p>`).join('')}</div>${heart(r)}</article>`;
 function half(r){let n=0;const o=[];for(const c of r.cues){if(n+c.len>=r.len/2-1){o.push({name:c.name,len:r.len/2-n});break}n+=c.len;o.push(c)}return o}
 function list(){$('list').innerHTML=routes.map(card).join('');$('saved').innerHTML=saved.map(card).join('')||'<p class="note">Tap the heart on any route and it shows up here.</p>';
   const wk=Date.now()-7*864e5,w=acts.filter(a=>a.at>wk),sumD=w.reduce((n,a)=>n+a.d,0),sumT=w.reduce((n,a)=>n+a.s,0);
@@ -515,6 +523,7 @@ function detail(r){const t=$('detail').querySelector('details')?.open;
   <h2>${esc(title(r))}</h2><p class="mt" style="margin-top:6px">${[hard(r),SH[r.shape],where(r)].filter(Boolean).join(' · ')}</p>${flags(r).map(f=>`<p class="flag">${f}</p>`).join('')}
   <button class="big" type="button" data-a="start">Start</button>
   <div class="acts">${r.home?'':`<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=driving&amp;destination=${ll(r.pts[0])}">Drive there</a>`}<a target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${ll(r.worst)}">Street View${r.worstRisk>.1?' of riskiest road':''}</a><button type="button" data-a="gpx">GPX for my watch</button></div>
+  ${pickOf(r)?`<div class="sec" style="margin-top:14px"><span class="pk">Runners' pick</span><p>${esc(pickOf(r).why)}</p><p class="note" style="margin-top:4px">Posted length: ${esc(pickOf(r).miles)}. This route is fitted to your search. <a style="color:inherit;font-weight:600" target="_blank" rel="noopener" href="${esc(pickOf(r).url)}">Read it on ${esc(pickOf(r).src)}</a></p></div>`:''}
   <div class="nums"><div><b>${(r.len/MI).toFixed(1)} mi</b><span>distance</span></div><div><b>${hm(mins(r))}</b><span>${r.act==='hike'?'hiking':'running'}</span></div><div><b>${r.up==null?'...':ft(r.up).toLocaleString()+' ft'}</b><span>climb</span></div><div><b>${r.calm}</b><span>calm /100</span></div></div>
   ${r.ele?`<div class="sec"><h3>Elevation</h3><svg id="ele" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Elevation from ${ft(Math.min(...r.ele))} to ${ft(Math.max(...r.ele))} feet"></svg><p class="note" id="eleT"></p></div>`:''}
   <div class="sec"><h3>What you'll run on</h3><div class="bar">${Object.keys(CLS).map(c=>r.by[c]?`<i style="width:${r.by[c]/r.len*100}%;background:var(--${c})"></i>`:'').join('')}</div><p class="mt">${Object.keys(CLS).filter(c=>r.by[c]/r.len>=.01).map(c=>`<span style="white-space:nowrap"><svg width="14" height="10" aria-hidden="true"><rect width="14" height="8" y="1" rx="4" fill="var(--${c})"/></svg> ${Math.round(r.by[c]/r.len*100)}% ${CLS[c].n}</span>`).join('&ensp; ')}</p></div>
@@ -573,7 +582,7 @@ $('toss').onclick=()=>{const r=following;end();if(r){view('detail');detail(r);dr
 $('free').onclick=$('just').onclick=()=>{job++;busy=false;$('results').classList.remove('busy');follow(null)};
 function alertLine(t){view('results');say(t,1)}
 // A clean home screen: cancels any search and clears the last one. Saved routes, activity and history stay.
-function home(){job++;busy=false;$('results').classList.remove('busy');routes=[];pool=[];ctx=shown=here=null;mode='lunch';mine=personal(load('settings',{}));$('place').value='';$('place').dataset.set='';$('filters').open=false;meMark?.remove();map?.closePopup();clearMap();fill();list();view('search');snapTo(1);
+function home(){getPicks();job++;busy=false;$('results').classList.remove('busy');routes=[];pool=[];ctx=shown=here=null;mode='lunch';mine=personal(load('settings',{}));$('place').value='';$('place').dataset.set='';$('filters').open=false;meMark?.remove();map?.closePopup();clearMap();fill();list();view('search');snapTo(1);
   // Center the map on you, but only if you've already allowed location.
   const me=job;navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted')navigator.geolocation.getCurrentPosition(q=>{if(me===job&&cur==='search'&&!here&&!$('place').value)setHere([q.coords.latitude,q.coords.longitude])},()=>{},{maximumAge:300000,timeout:15000})}).catch(()=>{})}
 let left=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){left=Date.now();return}if(rec)wake();else if(left&&Date.now()-left>5*6e4)home()});
