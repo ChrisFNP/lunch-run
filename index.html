@@ -121,7 +121,7 @@ ol{margin:4px 0 0;padding-left:28px}ol li{padding:4px 0}
   <div id="recBox" class="sec" hidden><div class="hd" style="margin:0"><h3 style="margin:0">Recent searches</h3><button class="back" type="button" id="recClear" style="padding:0;text-decoration:underline;text-underline-offset:4px">Clear</button></div><div id="recent"></div></div>
   <div class="info"><p><b>Look before you run.</b> Calm scores come from the type of road or path on OpenStreetMap. The app can't see speed limits, blind curves, missing shoulders, loose dogs, hunting season, closures or washouts. Check Street View on any road you don't know.</p>
   <p>For overnight trips, check permits, camping rules, water and weather with whoever manages the land.</p>
-  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 5.1.</p></div>
+  <p>Your location goes to free map services that supply trails (OpenFreeMap), trailheads (USGS), place search (Nominatim), drive times (OSRM) and elevation (Open-Meteo). Recent searches, saved routes and recorded activities stay on this device. Version 5.2.</p></div>
 </section>
 <section data-v="results" id="results" hidden>
   <div class="hd"><p id="status" role="status"></p><button class="pill" type="button" id="edit">New search</button></div><div id="load"></div>
@@ -569,6 +569,35 @@ async function gpx(r){const name='Lunch Run '+(r.len/MI).toFixed(1)+' mi',x=`<?x
 
 
 /* ---------- record ---------- */
+// When the phone sleeps, GPS stops. When it wakes, draw the likely way you went (the shortest real path on the map) instead of a straight line.
+let gcache=null,liveLine=null;
+async function pathBetween(a,b,max){await start();const pad=300,dy=pad/111195,dx=dy/Math.cos(a[0]*R2),
+  [x0,y0]=xy([Math.max(a[0],b[0])+dy,Math.min(a[1],b[1])-dx],TZ).map(Math.floor),[x1,y1]=xy([Math.min(a[0],b[0])-dy,Math.max(a[1],b[1])+dx],TZ).map(Math.floor);
+  if((x1-x0+1)*(y1-y0+1)>16)return null;const key=[x0,y0,x1,y1].join();let g=gcache?.key===key&&gcache.g;
+  if(!g){const ts=[];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)ts.push({x,y});const got=await pool8(ts,async t=>({...t,layers:await tile(TZ,t.x,t.y,['transportation','transportation_name','poi'])}));
+    g=buildGraph(got,{trail:1,bike:1,quiet:1});for(const e of g.E)e.cost=e.len*(e.c==='busy'?1.3:1);gcache={key,g}}
+  const sa=snap(g,a,150,45),sb=snap(g,b,150,45);if(!sa||!sb||sa.i===sb.i||g.comp[sa.i]!==g.comp[sb.i])return null;
+  const d=dijkstra(g,sa.i,max,null,sb.i);if(!d.done[sb.i])return null;const es=trace(g,d,sa.i,sb.i);if(!es)return null;
+  const pts=[g.pt[sa.i]];let u=sa.i;for(const k of es){const e=g.E[k];u=e.a===u?e.b:e.a;pts.push(g.pt[u])}
+  const len=sa.d+d.dist[sb.i]+sb.d;return len<=max&&pts.length>2?{pts,len}:null}
+// On a planned route, the route itself is the best guess. Search forward from where you were, so an out and back picks the right leg.
+function alongRoute(r,a,b,pa,max,exp){const P=r.pts,cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+meters(P[i-1],P[i]));
+  const near=(me,i)=>{const A=P[i-1],B=P[i],kx=Math.cos(A[0]*R2),bx=(B[1]-A[1])*kx,by=B[0]-A[0],px=(me[1]-A[1])*kx,py=me[0]-A[0],f=Math.max(0,Math.min(1,(px*bx+py*by)/(bx*bx+by*by||1)));return[Math.hypot(px-bx*f,py-by*f)*111195,cum[i-1]+(cum[i]-cum[i-1])*f]};
+  // Every place along the route that matches where you came back; pick the one that fits how far you could go in that time.
+  let ok=false,pb=-1,bd=1e9;for(let i=1;i<P.length;i++){if(cum[i]<pa-60)continue;if(!ok&&cum[i-1]<=pa+60&&near(a,i)[0]<50)ok=true;if(ok){const[d,p]=near(b,i);if(d<50&&p>pa){const k=exp?Math.abs(p-pa-exp):p;if(k<bd){bd=k;pb=p}if(!exp)break}}}
+  if(!ok||pb<0)return null;const pts=[];for(let i=0;i<P.length;i++)if(cum[i]>pa&&cum[i]<pb)pts.push(P[i]);if(!pts.length)return null;
+  let len=meters(a,pts[0])+meters(pts[pts.length-1],b);for(let i=1;i<pts.length;i++)len+=meters(pts[i-1],pts[i]);return len<=max?{pts,len}:null}
+const r5=p=>p.map(v=>+v.toFixed(5));
+async function fillGap(R,rt,a,b,dt,pa){const m=meters(a,b),max=Math.min(dt*6.5,3*m+300);const v=R.d/Math.max(60,(R.lt||Date.now())/1000-R.at/1000-(R.paused||0)),exp=R.d>300?v*dt:0;let p=rt?alongRoute(rt,a,b,pa,max,exp):null;
+  if(!p)try{p=await pathBetween(a,b,max)}catch{return}if(!p||p.len<m*.97)return;const dd=p.len-m;
+  if(R===rec){const i=R.pts.indexOf(b);if(i<1)return;R.pts.splice(i,0,...p.pts);R.d+=dd;for(const q of log)if(q.n>i){q.n+=p.pts.length;q.d+=dd}liveLine?.setLatLngs(R.pts);stats();return}
+  // Already saved: patch the saved copy.
+  const x=acts.find(v=>v.at===R.at);if(!x)return;const k=r5(b),i=x.pts.findIndex(q=>q[0]===k[0]&&q[1]===k[1]);if(i<1)return;x.pts.splice(i,0,...p.pts.map(r5));x.d+=dd;save('acts',acts);if(cur==='activity')list()}
+// Runs saved before this existed, or filled while offline: fix long straight jumps once.
+let mending=false;async function mendOld(){if(mending)return;mending=true;try{for(const x of acts){if(x.gf||x.pts.length<2)continue;let dd=0;
+  for(let i=x.pts.length-1;i>0;i--){const a=x.pts[i-1],b=x.pts[i],m=meters(a,b);if(m<150)continue;const p=await pathBetween(a,b,2.2*m+200);if(!p||p.len<m*.97)continue;x.pts.splice(i,0,...p.pts.map(r5));dd+=p.len-m}
+  x.gf=1;x.d+=dd;save('acts',acts);if(cur==='activity')list()}}catch{}finally{mending=false}}
+
 const clock=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
 const pace=a=>a.d>80?clock(a.s/(a.d/MI))+' /mi':'no pace';
 let watch=null,lock=null,tick=null;
@@ -598,10 +627,10 @@ function follow(r,old){if(!navigator.geolocation){alertLine('This browser has no
   following=r;rec={at:Date.now(),name:r?title(r):freeName(),d:0,s:0,on:Date.now(),pts:[],kept:Date.now(),hike:r?r.act==='hike':mode==='hike',prev:0,...(old?{...old,auto:0,on:Date.now(),gap:true}:{})};calmLog();beat=Date.now();
   chrome(true);$('lEnd').hidden=true;$('lRun').hidden=false;$('pause').textContent='Pause';$('live').className='';$('liveText').textContent='Waiting for GPS...';stats();tick=setInterval(()=>{stats();pulse()},1000);wake();
   let prev=rec.prev;const cum=[0];if(r)for(let i=1;i<r.pts.length;i++)cum.push(cum[i-1]+meters(r.pts[i-1],r.pts[i]));if(r)draw(r);else clearMap();
-  const trail=map&&L.polyline([],{color:'#1769e0',weight:4}).addTo(layer);
+  const trail=liveLine=map&&L.polyline([],{color:'#1769e0',weight:4}).addTo(layer);
   watch=navigator.geolocation.watchPosition(p=>{const me=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy||0;
     if(map){if(!liveMark)liveMark=L.circleMarker(me,{radius:9,color:'#fff',weight:3,fillColor:'#1769e0',fillOpacity:1}).addTo(map);liveMark.setLatLng(me);map.setView(me,Math.max(map.getZoom(),16))}
-    if(rec.on&&acc<=40){const q=rec.pts[rec.pts.length-1],m=q?meters(q,me):0;if(!q||rec.gap){rec.pts.push(me);rec.gap=false}else if(m>Math.max(6,acc*.6)){rec.d+=m;rec.pts.push(me)}trail?.setLatLngs(rec.pts);stats()}
+    if(rec.on&&acc<=40){const q=rec.pts[rec.pts.length-1],m=q?meters(q,me):0;if(!q||rec.gap){rec.pts.push(me);rec.gap=false}else if(m>Math.max(6,acc*.6)){rec.d+=m;rec.pts.push(me);const dt=(Date.now()-(rec.lt||0))/1000;if(dt>15&&m>60)fillGap(rec,r,q,me,dt,rec.prev)}rec.lt=Date.now();trail?.setLatLngs(rec.pts);stats()}
     still(me,acc);if(!rec)return;
     if(!r){$('liveText').textContent=acc>40?'Weak GPS signal...':'Recording';return}
     // Look near the last known spot first, so an out and back doesn't jump to the return leg.
@@ -612,7 +641,7 @@ function follow(r,old){if(!navigator.geolocation){alertLine('This browser has no
     e=>{$('liveText').textContent=e.code===1?'Location is turned off for this page.':'Lost GPS. Still trying...'},{enableHighAccuracy:true,maximumAge:2000})}
 function hold(){if(rec.on){rec.s=secs();rec.on=0;rec.gap=true;calmLog()}}
 function end(){if(watch!=null)navigator.geolocation.clearWatch(watch);clearInterval(tick);watch=following=rec=null;save('live',null);liveMark?.remove();liveMark=null;lock?.release?.().catch(()=>{});lock=null;chrome(false)}
-function keepAct(a){const step=Math.ceil(a.pts.length/800)||1;acts=[{at:a.at,name:a.name,d:a.d,s:a.s,...(a.auto?{auto:1}:{}),pts:a.pts.filter((_,i)=>i%step===0||i===a.pts.length-1).map(p=>p.map(v=>+v.toFixed(5)))},...acts];while(!save('acts',acts)&&acts.some(x=>x.pts.length)){const o=[...acts].reverse().find(x=>x.pts.length);o.pts=[]}}
+function keepAct(a){setTimeout(mendOld,8000);const step=Math.ceil(a.pts.length/800)||1;acts=[{at:a.at,name:a.name,d:a.d,s:a.s,...(a.gf?{gf:1}:{}),...(a.auto?{auto:1}:{}),pts:a.pts.filter((_,i)=>i%step===0||i===a.pts.length-1).map(p=>p.map(v=>+v.toFixed(5)))},...acts];while(!save('acts',acts)&&acts.some(x=>x.pts.length)){const o=[...acts].reverse().find(x=>x.pts.length);o.pts=[]}}
 $('pause').onclick=()=>{if(rec.on){hold();$('pause').textContent='Resume';$('liveText').textContent='Paused'}else{rec.on=Date.now();$('pause').textContent='Pause'}};
 $('stop').onclick=()=>{hold();stats();$('lRun').hidden=true;$('lEnd').hidden=false;$('live').className='';$('liveText').textContent='Nice work. Save this one?'};
 $('back').onclick=()=>{rec.on=Date.now();$('pause').textContent='Pause';$('lRun').hidden=false;$('lEnd').hidden=true};
@@ -620,6 +649,8 @@ $('keep').onclick=()=>{const a=rec;end();keepAct(a);view('activity');clearMap();
 $('toss').onclick=()=>{const r=following;end();if(r){view('detail');detail(r);draw(r)}else{clearMap();view(cur)}};
 $('free').onclick=$('just').onclick=()=>{job++;busy=false;$('results').classList.remove('busy');follow(null)};
 $('undo').onclick=()=>{const u=undo;if(!u||rec)return;undo=null;acts=acts.filter(x=>x.at!==u.at);save('acts',acts);list();view('search');follow(u.r,u.a)};
+setTimeout(mendOld,4000);
+if(location.hostname==='127.0.0.1')window.LR={pathBetween,alongRoute,mendOld,r5,meters,snap,acts:()=>acts,setActs:v=>{acts=v;save('acts',acts)},gc:()=>gcache,rec:()=>rec};
 function alertLine(t){view('results');say(t,1)}
 // A clean home screen: cancels any search and clears the last one. Saved routes, activity and history stay.
 function home(){getPicks();job++;busy=false;$('results').classList.remove('busy');routes=[];pool=[];ctx=shown=here=null;mode='lunch';mine=personal(load('settings',{}));$('place').value='';$('place').dataset.set='';$('filters').open=false;meMark?.remove();map?.closePopup();clearMap();fill();list();view('search');snapTo(1);
